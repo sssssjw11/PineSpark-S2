@@ -1,0 +1,73 @@
+"""PineSketch — 白纸即系统（手绘实体遥控器 + 物理活关卡 + 视线唇动零唤醒词）。"""
+
+from .gaze_asd import (
+    GazeAsdConfig,
+    GazeAsdGate,
+    GazeAsdState,
+    compute_lip_opening,
+    estimate_head_gaze,
+    parse_face_landmarks_flat,
+)
+from .paper_tracker import (
+    IncrementalInkTracker,
+    InkChangeEvent,
+    PaperTracker,
+    PaperTransform,
+    compute_homography,
+    detect_paper_quad,
+    invert_homography,
+    load_demo_canvas,
+    map_point,
+    order_quad_points,
+)
+from .physics_sandbox import (
+    PhysicsConfig,
+    PhysicsWorld,
+    PlayerState,
+    extract_collision_grid,
+)
+from .ui_compiler import (
+    ALLOWED_ACTIONS,
+    ActionSpec,
+    CompiledUiResult,
+    HoverTriggerController,
+    PaperControl,
+    RippleEffect,
+    UiCompiler,
+    compile_boxes_offline,
+    extract_index_fingertip_2d,
+    parse_compiled_ui,
+)
+
+__all__ = [
+    "GazeAsdConfig",
+    "GazeAsdGate",
+    "GazeAsdState",
+    "compute_lip_opening",
+    "estimate_head_gaze",
+    "parse_face_landmarks_flat",
+    "IncrementalInkTracker",
+    "InkChangeEvent",
+    "PaperTracker",
+    "PaperTransform",
+    "compute_homography",
+    "detect_paper_quad",
+    "invert_homography",
+    "load_demo_canvas",
+    "map_point",
+    "order_quad_points",
+    "PhysicsConfig",
+    "PhysicsWorld",
+    "PlayerState",
+    "extract_collision_grid",
+    "ALLOWED_ACTIONS",
+    "ActionSpec",
+    "CompiledUiResult",
+    "HoverTriggerController",
+    "PaperControl",
+    "RippleEffect",
+    "UiCompiler",
+    "compile_boxes_offline",
+    "extract_index_fingertip_2d",
+    "parse_compiled_ui",
+]

@@ -1,0 +1,390 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-12-25T17:17:04.987381+00:00",
+  "host_env": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.14.0"
+  },
+  "local": {
+    "all_passed": true,
+    "spikes": {
+      "pinepulse": {
+        "spike": "pinepulse",
+        "passed": true,
+        "go_decision": "GO (Conditional on Board Manual AE/AWB Lock)",
+        "rppg": {
+          "true_bpm": 72.0,
+          "estimated_bpm": 72.016,
+          "bpm_error": 0.016,
+          "best_method": "CHROM",
+          "confidence": 0.995,
+          "snr_db": 14.42,
+          "channels": {
+            "POS": {
+              "bpm": 72.016,
+              "snr_db": 14.33,
+              "confidence": 0.995
+            },
+            "CHROM": {
+              "bpm": 72.016,
+              "snr_db": 14.42,
+              "confidence": 0.995
+            },
+            "GREEN": {
+              "bpm": 72.024,
+              "snr_db": 14.35,
+              "confidence": 0.995
+            }
+          }
+        },
+        "evm": {
+          "levels": 4,
+          "zero_flash_first_frame": true,
+          "bandpass_gain_x": 18.95,
+          "ms_per_frame_160x120": 0.859,
+          "fps_160x120": 1164.6
+        },
+        "vibration": {
+          "true_hz": 4.2,
+          "estimated_hz": 4.2,
+          "error_hz": 0.0,
+          "confidence": 1.0,
+          "snr_db": 24.0,
+          "estimated_amplitude_px": 0.405,
+          "axis": "x",
+          "total_estimate_ms": 13.43
+        },
+        "gates": {
+          "bpm_error_le_2_0": true,
+          "confidence_ge_0_4": true,
+          "vib_error_le_0_15hz": true,
+          "evm_zero_flash_and_gain_ge_5x": true
+        },
+        "artifact_png": "D:\\桌面\\小爱音箱diy\\PineSpark-S2\\artifacts\\spikes\\pulse_spectrum.png"
+      },
+      "pinetangi": {
+        "spike": "pinetangi",
+        "passed": true,
+        "go_decision": "GO",
+        "knob": {
+          "angle_mae_deg": 0.188,
+          "angle_max_err_deg": 0.53,
+          "max_frame_step_deg": 2.785,
+          "jump_180_count": 0,
+          "pos_ticks": 15,
+          "neg_ticks": 6,
+          "net_ticks": 9,
+          "hid_keyboard_reports_sent": 42,
+          "ms_per_frame_200x200": 4.825,
+          "fps_200x200": 207.3
+        },
+        "palmpad": {
+          "tap_count": 2,
+          "expected_taps": 2,
+          "drag_count": 1,
+          "drag_frames": 27,
+          "drag_end_count": 1,
+          "false_triggers_in_idle_hover": 0,
+          "hid_touchpad_reports_sent": 72
+        },
+        "gates": {
+          "angle_mae_le_2_5deg": true,
+          "zero_180_jump": true,
+          "detent_ticks_and_hid_ok": true,
+          "palmpad_zero_false_trigger": true
+        },
+        "artifact_png": "D:\\桌面\\小爱音箱diy\\PineSpark-S2\\artifacts\\spikes\\tangi_tracking.png"
+      },
+      "pinestage": {
+        "spike": "pinestage",
+        "passed": true,
+        "go_decision": "GO (Requires Isolated UVC USB Profile)",
+        "compositor_640x480": {
+          "iterations": 30,
+          "avg_compose_ms": 1.463,
+          "avg_mjpeg_ms": 1.174,
+          "avg_total_ms": 2.637,
+          "theoretical_fps": 379.3,
+          "avg_mjpeg_kb": 42.88,
+          "est_usb_mbps_at_30fps": 10.05,
+          "spread_state": {
+            "objects_count": 2,
+            "pair_dist_px": 385.0,
+            "compare_expand_ratio": 1.0,
+            "card_rects": [
+              [
+                12,
+                44,
+                186,
+                96
+              ],
+              [
+                442,
+                44,
+                186,
+                96
+              ]
+            ]
+          },
+          "near_state": {
+            "objects_count": 2,
+            "pair_dist_px": 142.0,
+            "compare_expand_ratio": 0.0,
+            "card_rects": [
+              [
+                12,
+                44,
+                186,
+                96
+              ],
+              [
+                442,
+                44,
+                186,
+                96
+              ]
+            ]
+          }
+        },
+        "dwc3_audit": {
+          "pinedeck_hid": {
+            "functions": [
+              "rndis",
+              "ncm",
+              "hid_keyboard",
+              "hid_touchpad"
+            ],
+            "in_used": 6,
+            "out_used": 4,
+            "ok": true,
+            "error": ""
+          },
+          "pinestage_uvc": {
+            "functions": [
+              "rndis",
+              "ncm",
+              "uvc"
+            ],
+            "in_used": 6,
+            "out_used": 2,
+            "ok": true,
+            "error": ""
+          },
+          "pinestage_uvc_kb": {
+            "functions": [
+              "ncm",
+              "uvc",
+              "hid_keyboard"
+            ],
+            "in_used": 5,
+            "out_used": 2,
+            "ok": true,
+            "error": ""
+          },
+          "pinestage_uvc_mic": {
+            "functions": [
+              "rndis",
+              "ncm",
+              "uvc",
+              "uac_mic"
+            ],
+            "in_used": 7,
+            "out_used": 2,
+            "ok": true,
+            "error": ""
+          },
+          "overflow_all_in_one": {
+            "functions": [
+              "rndis",
+              "ncm",
+              "uvc",
+              "hid_keyboard",
+              "hid_touchpad"
+            ],
+            "in_used": 8,
+            "out_used": 4,
+            "ok": false,
+            "error": "IN 端点溢出 (8 > 7)"
+          }
+        },
+        "uvc_probe": {
+          "has_maix_uvc": false,
+          "uvc_exports": [],
+          "usb_gadget_has_uvc_block": false,
+          "boot_maix_usb_uvc": null,
+          "boot_endpoint_audit": null,
+          "video_nodes": []
+        },
+        "gates": {
+          "pipeline_ge_30fps": true,
+          "distance_compare_responsive": true,
+          "dwc3_overflow_blocked": true
+        },
+        "artifact_png": "D:\\桌面\\小爱音箱diy\\PineSpark-S2\\artifacts\\spikes\\stage_ar_preview.png"
+      },
+      "pinedrop": {
+        "spike": "pinedrop",
+        "passed": true,
+        "go_decision": "GO",
+        "optical_channel": {
+          "payload_bytes": 1582,
+          "payload_sha256_prefix": "d47ceff8fb18",
+          "num_blocks_k": 22,
+          "block_size_bytes": 75,
+          "frame_capacity_bytes": 89,
+          "frames_encoded": 66,
+          "frames_dropped": 24,
+          "drop_rate_actual": 0.364,
+          "rx_window_frames_dropped": 16,
+          "rx_window_drop_rate": 0.381,
+          "frames_sent_until_complete": 42,
+          "rx_frames_needed": 26,
+          "crc_valid_frames": 26,
+          "crc_rejected_frames": 0,
+          "peeling_solved_blocks": 16,
+          "gf2_fallback_used": true,
+          "byte_exact_match": true,
+          "crc32_match": true,
+          "encode_total_ms": 110.2,
+          "decode_avg_ms_per_frame": 0.779,
+          "effective_throughput_kbps_at_12fps": 0.441
+        },
+        "secret_auditor": {
+          "findings_count": 4,
+          "rules_triggered": [
+            "long_51_key",
+            "pem_private_key",
+            "secret_assignment",
+            "sk_api_key"
+          ],
+          "all_dummy_secrets_scrubbed": true,
+          "default_gate_blocked": true,
+          "blocked_hid_reports_count": 0,
+          "redacted_hid_reports_count": 434,
+          "clean_text_injected": true
+        },
+        "gates": {
+          "lossless_crc32_under_35pct_drop": true,
+          "secret_auditor_100pct_intercept": true
+        },
+        "artifact_png": "D:\\桌面\\小爱音箱diy\\PineSpark-S2\\artifacts\\spikes\\drop_frame_sample.png"
+      }
+    }
+  },
+  "board_probe": {
+    "board_online": true,
+    "platform": "Linux-4.19.125-aarch64-with-glibc2.35",
+    "machine": "aarch64",
+    "python": "3.13.2",
+    "probed_at_utc": "2026-12-25T17:17:12.667593+00:00",
+    "pinepulse_board": {
+      "has_maix_camera": true,
+      "manual_lock_apis": [
+        "exp_mode",
+        "exposure",
+        "gain",
+        "awb_mode",
+        "luma",
+        "constrast"
+      ],
+      "has_ae_mode_enum": true,
+      "has_awb_mode_enum": true,
+      "board_evm_160x120_ms": 10.08,
+      "board_evm_160x120_fps": 99.2
+    },
+    "pinetangi_board": {
+      "obb_models_found": [
+        "yolo11n_obb.mud",
+        "yolo11n_obb_640x480_npu.axmodel",
+        "yolo11n_obb_640x480_vnpu.axmodel"
+      ],
+      "nn_obb_classes": [],
+      "hand_landmarks_exists": true,
+      "board_knob_200x200_ms": 4.05,
+      "board_knob_200x200_fps": 246.7
+    },
+    "pinestage_board": {
+      "uvc_probe": {
+        "has_maix_uvc": true,
+        "uvc_exports": [
+          "UvcServer",
+          "UvcStreamer",
+          "helper_fill_mjpg_image"
+        ],
+        "usb_gadget_has_uvc_block": false,
+        "boot_maix_usb_uvc": "0",
+        "boot_endpoint_audit": {
+          "enabled_functions": [
+            "ncm",
+            "rndis",
+            "hid_keyboard",
+            "hid_touchpad"
+          ],
+          "in_used": 6,
+          "out_used": 4,
+          "ok": true
+        },
+        "video_nodes": []
+      },
+      "board_compositor_640x480": {
+        "iterations": 12,
+        "avg_compose_ms": 13.426,
+        "avg_mjpeg_ms": 8.81,
+        "avg_total_ms": 22.236,
+        "theoretical_fps": 45.0,
+        "avg_mjpeg_kb": 42.88,
+        "est_usb_mbps_at_30fps": 10.05,
+        "spread_state": {
+          "objects_count": 2,
+          "pair_dist_px": 385.0,
+          "compare_expand_ratio": 1.0,
+          "card_rects": [
+            [
+              12,
+              44,
+              186,
+              96
+            ],
+            [
+              442,
+              44,
+              186,
+              96
+            ]
+          ]
+        },
+        "near_state": {
+          "objects_count": 2,
+          "pair_dist_px": 142.0,
+          "compare_expand_ratio": 0.0,
+          "card_rects": [
+            [
+              12,
+              44,
+              186,
+              96
+            ],
+            [
+              442,
+              44,
+              186,
+              96
+            ]
+          ]
+        }
+      }
+    },
+    "pinedrop_board": {
+      "board_demod_ms_per_frame": 7.66,
+      "board_demod_fps": 130.5,
+      "board_demod_crc_ok": 15,
+      "board_demod_frames_tested": 15,
+      "dev_hidg0_exists": true,
+      "hid_gs0_report_length": "8"
+    },
+    "probe_ok": true,
+    "remote": "root@192.168.31.108",
+    "rerun_command": "python PineSpark-S2/tools/run_spikes.py --local --remote root@192.168.31.108 --bind 192.168.31.135 --key \"C:\\Users\\11381\\.ssh\\id_ed25519_pineacam\""
+  },
+  "overall_local_passed": true
+}

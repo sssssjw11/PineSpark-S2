@@ -1,0 +1,45 @@
+plugins { id 'com.android.application' version '8.7.3' }
+
+android {
+    namespace 'io.pine.dive'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'io.pine.dive'
+        minSdk 26
+        targetSdk 35
+    }
+    sourceSets {
+        main {
+            manifest.srcFile '../android/AndroidManifest.xml'
+            java.srcDirs = ['../android/src']
+            res.srcDirs = ['../android/res']
+        }
+        test.java.srcDirs = ['src']
+    }
+    testOptions {
+        unitTests.includeAndroidResources = true
+        unitTests.all {
+            maxHeapSize='560m'
+            maxParallelForks=1
+            inputs.file(file('board.py'))
+            inputs.file(file('../test-receipt.jpg'))
+            inputs.files(file('../sample-event.png'),file('../sample-timer.png'))
+            inputs.property('hardwareCheck', System.getenv("PINE_TEST_BOARD")!=null)
+            inputs.property('visionCheck', System.getenv("PINE_TEST_MODEL")=='1')
+            outputs.upToDateWhen { !System.getenv("PINE_TEST_BOARD") }
+            // Desktop Conscrypt on JDK 17+ accesses InetAddress when serving TLS.
+            jvmArgs '-XX:ActiveProcessorCount=2', '-Dfile.encoding=UTF-8', '--add-opens=java.base/java.net=ALL-UNNAMED'
+            systemProperty 'robolectric.usePreinstrumentedJars', 'true'
+            systemProperty 'pine.evidence', file('build/evidence').absolutePath
+            systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+            testLogging { events "passed", "failed", "skipped"; exceptionFormat "full" }
+        }
+    }
+}
+
+dependencies {
+    implementation files('../vendor/qrcodegen-1.8.0.jar')
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+    testImplementation 'junit:junit:4.13.2'
+}

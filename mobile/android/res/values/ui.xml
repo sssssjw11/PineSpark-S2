@@ -1,0 +1,12 @@
+<resources>
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F7F7F2</item>
+        <item name="android:navigationBarColor">#1C3531</item>
+        <item name="android:windowBackground">#F7F7F2</item>
+        <item name="android:colorAccent">#166C55</item>
+    </style>
+    <string name="about_pilot">仅在你明确启动任务后读取支持的计算器控件。引导模式只画圈，代按模式逐键输入已确认的算式。不会上传屏幕、请求键盘权限或自动清除旧算式。可随时关闭。</string>
+    <string name="about_wayfinder">仅在你启动设置指路后，查找系统设置中的显示选项。只在你明确点击「帮我点」时打开核对过的菜单，不会替你修改开关或数值。原始页面和截图不上传。可随时停止。</string>
+</resources>

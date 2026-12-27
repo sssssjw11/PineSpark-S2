@@ -1,0 +1,235 @@
+{
+  "schema_version": 2,
+  "generated_at": "2026-12-25T22:18:33+08:00",
+  "target_board": "192.168.31.108 (maixcam2-943c, Linux 4.19.125 aarch64, Python 3.13.2, MaixPy 4.12.6)",
+  "backups": {
+    "dir": "/root/pinespark_backup",
+    "files": [
+      "usb-gadget.sh.bak",
+      "boot_configs.bak",
+      "o5_config.json.bak",
+      "legacy_state.json"
+    ]
+  },
+  "legacy_services_paused": {
+    "stopped_units": [
+      "pinea-toast-server.service",
+      "pinea-tool-server.service"
+    ],
+    "stale_busy_lock_removed_pid": 56900,
+    "mem_before": { "used_mib": 131, "free_mib": 51, "available_mib": 303 },
+    "mem_after_pause": { "used_mib": 104, "free_mib": 76, "available_mib": 331 }
+  },
+  "firmware_usb_hid_fix": {
+    "usb_gadget_patch": "/opt/scripts/usb-gadget.sh:270 (hid.GS0 report_length 6 -> 8; hid.GS2 kept at 6)",
+    "boot_configs": {
+      "maix_usb_rndis": "1",
+      "maix_usb_ncm": "1",
+      "maix_usb_hid_keyboard": "1",
+      "maix_usb_hid_touchpad": "1",
+      "maix_usb_hid_mouse": "0"
+    },
+    "service_restarted": "usb-gadget.service (active running, zero dwc3 endpoint errors in dmesg)",
+    "dwc3_ep_num": 16,
+    "hidg_mapping_actual": {
+      "hid.GS0_keyboard": { "dev": "239:0", "node": "/dev/hidg0", "report_length": 8 },
+      "hid.GS2_touchpad": { "dev": "239:1", "node": "/dev/hidg1", "report_length": 6 }
+    }
+  },
+  "checks": {
+    "1_busy_lock": { "ok": true, "path": "/maixapp/modelbest/run/busy", "acquire_write_release_delete": true },
+    "2_imu_lsm6dsow": {
+      "ok": true,
+      "device_id": "0x6c",
+      "raw_acc_unit_measured": "m/s^2 (norm 9.604~9.691)",
+      "fixed_in_pinecore_acc_norm_g": [0.981, 0.987],
+      "sample_rpy_deg_after_warmup": [91.6, 2.15],
+      "cold_start_fix": "Added _warmup_native_filter(steps=30, kp=25.0, ki=0.0) in ImuTracker.open() to eliminate ~4s gimbal-lock flip (-88/-53 -> +91/+2) on vertical stand.",
+      "note": "Fixed ImuTracker.read() to divide native LSM6DSOW acc by 9.80665 and warmed up MahonyAHRS on open()."
+    },
+    "3_light_b25_pwm": {
+      "ok": true,
+      "pin": "B25",
+      "freq_hz": 10000,
+      "tested_duty": 40.0,
+      "forced_off_duty": 0.0
+    },
+    "4_usb_hid": {
+      "ok": true,
+      "dev_hidg0_open": true,
+      "dev_hidg1_open": true,
+      "maix_hid_keyboard_fd": "/dev/hidg0",
+      "maix_hid_touchpad_fd": "/dev/hidg1",
+      "udc_state": "not attached",
+      "hid_gs0_report_length": 8,
+      "hid_gs2_report_length": 6,
+      "dmesg_dwc3_errors": 0,
+      "note": "Verified actual /proc/self/fd links for maix.hid.Hid(KEYBOARD->/dev/hidg0, TOUCHPAD->/dev/hidg1) and hardened device_verify.check_hid(). PineDeck now shows amber USB待连 when UDC is not attached."
+    },
+    "5_yolo26_depth": {
+      "ok": true,
+      "model": "/root/models/yolo26n_depth_640x480.mud (vnpu)",
+      "fps": 9.33,
+      "input_size": [640, 480],
+      "depth_shape": [1, 1, 480, 640],
+      "dual_buff_none_frames": 1,
+      "valid_frames": "15/16",
+      "nonzero_grid_samples": "135/135",
+      "nan_count": 0,
+      "real_close_scene_m": 0.864,
+      "synthetic_corridor_range_m": [1.7281, 7.2006],
+      "synthetic_corridor_unique_bins": 58,
+      "mem_loaded_os_avail_mb": 315.2,
+      "cmm_used_mb": 102
+    },
+    "6_pose_and_depth_anything": {
+      "ok": true,
+      "models": [
+        "/root/models/yolo11n_pose.mud (vnpu)",
+        "/root/models/depth_anything_v2_vits.mud (vnpu, 322x238)"
+      ],
+      "combo_fps": 6.79,
+      "da_dual_buff_none_frames": 1,
+      "da_valid_frames": "9/10",
+      "da_sign_semantics": {
+        "closer_is_larger": true,
+        "far_wall_topleft_mean": 0.2845,
+        "near_speaker_right_mid_mean": 3.4584,
+        "speaker_bottom_front_mean": 3.6111,
+        "raw_range": [0.1971, 3.9871],
+        "note": "Raw tensor values are inverse depth/disparity (near > far by >12x). Note CMap.GREYS renders smaller values brighter."
+      },
+      "mem_both_os_avail_mb": 317.7,
+      "cmm_used_mb": 117
+    },
+    "7_hand_face_yoloworld": {
+      "ok": true,
+      "hand_landmarks": {
+        "ok": true,
+        "infer_ms": 5.7,
+        "input_size": [192, 192],
+        "init_signature": "HandLandmarks(model='') (NO dual_buff kwarg; fixed apps/pinesight/main.py)",
+        "mem_os_avail_mb": 314.9,
+        "cmm_used_mb": 90
+      },
+      "face_landmarks": {
+        "ok": true,
+        "detector": "/root/models/yolov8n_face.mud",
+        "landmarks_model": "/root/models/face_landmarks.mud",
+        "landmarks_num_attr": 478,
+        "init_signature": "FaceLandmarks(model='') (NO dual_buff kwarg; landmarks_num is int attr)"
+      },
+      "yolo_world_4": {
+        "ok": true,
+        "model": "/root/models/yolo-world_4_class.mud",
+        "text_feature": "/root/models/yolo-world_4_class_person.bin",
+        "labels_file": "/root/models/yolo-world_4_class_person.txt",
+        "labels": ["person", "bicycle", "car", "motorcycle"],
+        "infer_ms": 6.0,
+        "mem_os_avail_mb": 313.1,
+        "cmm_used_mb": 122,
+        "odradek_load_verified": true
+      }
+    },
+    "8_melotts_offline": {
+      "ok": true,
+      "model": "/root/models/melotts/melotts-zh.mud",
+      "ai_isp_before": "1",
+      "ai_isp_inside_guard": "0",
+      "ai_isp_after": "1",
+      "sample_rate": 44100,
+      "pcm_bytes": 181248,
+      "duration_sec": 2.05,
+      "load_ms": 10509.2,
+      "infer_ms": 1361.3,
+      "mem_after_infer_os_avail_mb": 230.1,
+      "cmm_used_mb": 115
+    },
+    "9_cloud_map_vlm_ocr": {
+      "ok": true,
+      "tls_root_cause": "Board Python 3.13 default verify paths have cafile=None and lack /usr/lib/ssl/cert.pem; /etc/ssl/certs/ca-certificates.crt exists and works with curl -4 (TLSv1.3).",
+      "fix": "pinecore/map_client.py loads /etc/ssl/certs/ca-certificates.crt while preserving strict certificate verification.",
+      "curl_v4_result": "TLSv1.3 verify ok, HTTP 401 without key, 0.488s",
+      "curl_v6_result": "Couldn't connect to server (no IPv6 route)",
+      "models_list_latency_ms": 187.4,
+      "models_count": 9,
+      "vision_pro": {
+        "model": "MiniCPM-V-4.7-35B-A3B",
+        "enable_thinking": false,
+        "latency_ms": 1025.0,
+        "reply_excerpt": "一个带有裂痕屏幕的白色智能设备放置在红白条纹的物体上。"
+      },
+      "ocr": {
+        "model": "minicpm-v-ocr-1.0",
+        "latency_ms": 8678.7,
+        "reply_excerpt": "![image]() (scene had no visible text)"
+      }
+    },
+    "10_app_smoke_and_screenshots": {
+      "ok": true,
+      "pinedeck": { "exit_code": 0, "fps": 8.5, "port_used": 18792, "auto_fallback_verified": true, "note": "No --port CLI arg; auto-detected 18782 busy (pinea-toast-server.service) and fell back cleanly to 18792 with Toast", "screenshot": "pinedeck.png", "visual_check": "pass (deep graphite rounded UI, [Fn] always visible, outline DEMO pill, 4-step progress unobstructed, KV rows, KVM/Touch modes verified separately)" },
+      "pinedeck_extra_modes": { "kvm_fix_fps": 8.9, "lumi_touch_fps": 9.6, "visual_check": "pass (full ipconfig/flushdns & ping commands, full (0.72,0.68) touch coords, risk stripes visible)" },
+      "pinesight": { "exit_code": 0, "fps": 12.0, "view": "hud", "screenshot": "pinesight.png", "visual_check": "pass (live camera + centered 5-zone L-corners inset=5 + dark distance pills + 3-segment TTC gauge + non-redundant 深度在线 tag)" },
+      "pinesight_depth": { "exit_code": 0, "fps": 9.8, "view": "depth", "screenshot": "pinesight_depth.png", "visual_check": "pass (16x8 pseudocolor depth heatmap + near-to-far legend + centered 5-zone badges)" },
+      "pinesight_extra_modes": { "hand_guide_fps": 11.1, "odradek_fps": 9.3, "cloud_qa_fps": 12.8, "visual_check": "pass (mode-aware top bar 已锁定/问答就绪, single-line full Cloud QA prompt, 声卡已让出 badge)" },
+      "pinelens": { "exit_code": 0, "fps": 9.5, "screenshot": "pinelens.png", "visual_check": "pass (Leica amber theme, bracketed 留白 badge, 景深:开 label, precision horizon ruler + ±2° slot, vertical Pitch sweet-zone gauge, 4 guard lamps)" },
+      "pinesketch_ui": { "exit_code": 0, "fps": 13.9, "screenshot": "pinesketch_ui.png", "visual_check": "pass (all 4 control label pills unobstructed, toast anchored at y=310)" },
+      "pinesketch_sandbox": { "exit_code": 0, "fps": 13.3, "speedup_vs_prev": "13.3x (1.0 -> 13.3 FPS)", "screenshot": "pinesketch_sandbox.png", "visual_check": "pass (clean upper UI buttons without ghost green lines, cached surface segments on lower playfield only, mecha runner + jump trail + breathing GOAL star)" },
+      "pinesketch_gaze": { "exit_code": 0, "fps": 9.6, "screenshot": "pinesketch_gaze.png", "visual_check": "pass (dual-ring reticle + 16-bar lip energy meter with dark tracks & 阈值 line + full unclipped status)" },
+      "pinelink": { "exit_code": 0, "fps": 9.5, "hud_fps": 9.2, "port_used": 18785, "web_port": 8785, "engine": "auto", "scenario": "pickup", "state": "confirm_required", "screenshot": "pinelink.png", "visual_check": "pass (electric violet deep-graphite HUD, 3-step bar, unclipped 发取件码 4-2-8819 给家人 & 余49.5G · BT在线(0) · HID走USB, 云盘码 button)" },
+      "pinelink_skydrive": { "exit_code": 0, "fps": 8.7, "hud_fps": 8.8, "port_used": 18785, "web_port": 8785, "view": "skydrive", "qr_decoded_from_screenshot": "http://192.168.31.108:8785", "web_api_status_ok": true, "disk_free_gb": 49.5, "screenshot": "pinelink_skydrive.png", "visual_check": "pass (pure-Python native QR card decoded full-frame by cv2.QRCodeDetector, 50GB SkyDrive quota bar, zero overlap)" },
+      "pinelink_hid": { "exit_code": 0, "fps": 9.3, "hud_fps": 9.1, "port_used": 18785, "engine": "hid", "scenario": "taobao", "state": "review", "visual_check": "pass (HID免驱 / 待执行 pills, mixed [ADB]+[HID] step tags, violet 立即执行 CTA)" },
+      "pinedive_guide": { "exit_code": 0, "fps": 10.0, "hud_fps": 10.1, "port_used": 18786, "web_port": 8786, "mode": "guide", "demo": "guide_renew", "state": "guiding", "web_api_status_ok": true, "screenshot": "pinedive_guide.png", "visual_check": "pass (neon orange Freefall HUD, yellow click-through arrow & double circle ink overlay on SIM phone, 3-stage Decider->Planner->Action, 4 streaming DSL rows)" },
+      "pinedive_privacy": { "exit_code": 0, "fps": 10.6, "hud_fps": 10.7, "port_used": 18786, "web_port": 8786, "mode": "background", "demo": "privacy_guard", "state": "awaiting_confirm", "privacy_redactions": 2, "screenshot": "pinedive_privacy.png", "visual_check": "pass (盾:2 green pill, bank account & PIN fields solid black MASKED with red border, yellow 确认放行 CTA)" },
+      "divelive_0_3_0": {
+        "exit_code": 0,
+        "version": "0.3.0",
+        "version_code": 4,
+        "apk_bytes": 119451,
+        "apk_sha256": "e0529a98ea553f3bb33074a8fc985f93f5b8fadc827bb99e78de012e8307d0bf",
+        "cert_sha256": "b60a67af9755b9ee1c990a22083b9acf69d8ac1e9c3b31b2c3e0357917adcab9",
+        "smoke_frames_2_5s": 36,
+        "qr_apk_download_verified": true,
+        "java_assertions": 85,
+        "mobile_python_tests": 24,
+        "android_robolectric_api30_api35": "88 passed, 0 skipped (including BoardTest TLS roundtrip & ringBadgeAndEdgeClamping)",
+        "visual_check": "pass (step-numbered forest-green pill badges on Pointer.Ring, 4/4 marker lock indicators, IMU shake stop + B25 flash)"
+      }
+    },
+    "11_final_health_and_regression": {
+      "ok": true,
+      "launcher_service": "active (restored)",
+      "busy_lock": "absent",
+      "ai_isp": "1",
+      "wlan0": "UP 192.168.31.108/24",
+      "hid_report_lengths": { "hid.GS0": 8, "hid.GS2": 6 },
+      "usb_flags": { "maix_usb_rndis": "1", "maix_usb_ncm": "1", "maix_usb_hid_keyboard": "1", "maix_usb_hid_touchpad": "1" },
+      "pinelink_adb_status": "adb not preinstalled on board (graceful fallback to USB/BLE HID; install via apt update && apt install -y adb)",
+      "pinelink_ble_probe": "hci0 UP RUNNING (CC:82:7B:33:81:3D), bluetooth.service active, 0 paired devices",
+      "free_after_restore": { "total_mib": 447, "used_mib": 142, "free_mib": 13, "available_mib": 293 },
+      "cmm_after_restore_used_mb": 62,
+      "dmesg_oom_or_dwc3_errors": 0,
+      "sha256_root_vs_maixapp_diffs": [],
+      "pc_compileall": "0 errors",
+      "pc_pytest": "129 passed (93 core/apps + 16 spikes + 13 pinelink + 7 pinedive)",
+      "pinelens_workbench_edge_js_check": "node --check rc=0, Edge headless 1280x820 rendered cleanly, zero CDN",
+      "skydrive_and_pinedive_js_check": "node --check rc=0 for both :8785 SkyDrive and :8786 PineDive companion web apps"
+    }
+  },
+  "code_fixes_applied": [
+    "pinecore/map_client.py: load /etc/ssl/certs/ca-certificates.crt when default cafile is None (keep strict TLS verification)",
+    "pinecore/hid_bridge.py: add resolve_hidg_paths() to map hid.GS0/hid.GS2 dynamically via configfs/sysfs (/dev/hidg0, /dev/hidg1)",
+    "pinecore/hardware.py: normalize native LSM6DSOW acc from m/s^2 to g (/9.80665) and add MahonyAHRS native cold-start warmup to eliminate ~4s gimbal-lock flip",
+    "pinecore/ui.py: upgrade to deep graphite hardware UI design system (APP_ACCENTS, draw_rounded_rect with crisp thin-bar guard, draw_pill, draw_viewfinder_corners, draw_progress_bar, draw_top_bar, 5-variant draw_button, TouchFeedback, ToastBanner, draw_toast without premature truncation)",
+    "apps/pinedeck/main.py: 316x240 viewfinder + scanline/dual-ring + 298x240 review card with 4-step indicator + KV rows + risk stripes + single primary CTA + danger_outline quit/abort + TouchFeedback/ToastBanner",
+    "apps/pinesight/{main.py,depth_corridor.py}: dual view (--view hud|depth) preserving live camera with 5-zone L-corners, dark distance pills, 3-segment TTC gauge, arrow heads, dual-ring Odradek, cloud QA bubble card, refined Turbo palette",
+    "apps/pinelens/{main.py,moment_slate.py}: Leica amber theme, precision horizon ruler with ±2° slot, vertical Pitch sweet-zone gauge, 4 guard lamps, and zero-CDN dark cinema :8783 workbench (KPIs, filter, 3s polling, lightbox, TC copy, responsive)",
+    "apps/pinesketch/{main.py,paper_tracker.py,physics_sandbox.py}: static DEMO paper cache, 320x240 downsampled quad detection, UI 0.15s / SANDBOX 0.20s throttle, np.add.reduceat vectorized grid, precomputed surface_segments (1.0 -> 14.4 FPS), mecha runner + trail + breathing GOAL + gravity compass + lip energy meter",
+    "tools/generate_icons.py: pure cv2+numpy 4x supersampled (512->128 RGBA) icon generator fixing PineLens corner overlap",
+    "README.md & apps/*/README.md: rewritten flagship README with gallery, icon showcase, Mermaid architecture, 8 hardware pitfalls, latest benchmark table, and ops commands",
+    "review fixes: PineDeck EADDRINUSE auto-fallback (18782->18792 with Toast), fixed risk-stripe draw order under KV bg, always-on [Fn] hint & wider KVM/Touch row cols, toast anchored at y=258; PineSight centered 5-zone badges (inset=5), mode-aware top-bar status, wider Cloud QA bubble text, non-redundant sensor badge; PineLens bracketed 留白 badge, 景深:开/关 button text, Lightbox Escape close, toast at y=310; PineSketch UI toast at y=310, DEMO sandbox surface highlight restricted to lower playfield (rows 35..65), GAZE full-height bar tracks with 阈值 label and unclipped reason text",
+    "apps/pinelink/*: implemented 5th standalone app PineLink (pinespark_link) with wireless ADB + USB/BLE HID dual engine, <5ms offline router + MiniCPM-V planner whitelist, high-risk confirmation guard + IMU shake emergency stop, :18785 O5 HTTP server (auto-fallback), 50 GB path-traversal-safe photo sync, electric violet HUD, 9 unit tests, and widened step/footer col limits after board visual check",
+    "apps/pinelink 2.0 (qr_matrix.py, skydrive_hub.py, main.py, o5_tools.py): added pure-Python ISO/IEC 18004 ECC-M QR encoder (verified full-frame decoded from board screenshot by cv2.QRCodeDetector), 64 KiB streaming 50 GB AI SkyDrive vault with SHA-256 dedup & AI vision tagging, zero-CDN :8785 phone web console, and dual-view control/skydrive HUD",
+    "apps/pinedive/*: implemented 6th standalone app PineDive (pinespark_dive) inspired by open-source Freefall (walidboulanouar/freefall & colonelpanic8/freefall) and skyphone: streaming Action DSL, PrivacyBlackout masking (盾:2 bank demo), FastDecider + BigPlanner split, 4 hard modes (DRY/GUIDE/BG/DRIVE), click-through yellow ink overlay, triple stop (Escx2/Fnx2/IMU shake), :8786 companion web & :18786 MCP HTTP server, neon-orange parachute icon, and 7 unit tests"
+  ]
+}

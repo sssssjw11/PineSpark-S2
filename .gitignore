@@ -1,0 +1,32 @@
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+
+# Android & Gradle build outputs and local signing keys
+mobile/build/
+mobile/android-test/build/
+mobile/android-test/.gradle/
+.gradle/
+*.jks
+*.keystore
+*.idsig
+*.pem
+*.key
+*.p12
+*.pfx
+.env
+.env.*
+
+# Large release archives & legacy binary packages (distributed via GitHub Releases)
+artifacts/*.zip
+artifacts/*.apk
+artifacts/PineDive-Live-0.2.*.sha256
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.tmp
+*.log

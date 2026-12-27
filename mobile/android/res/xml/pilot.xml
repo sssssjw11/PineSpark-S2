@@ -1,0 +1,6 @@
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewClicked"
+    android:packageNames="com.google.android.calculator,com.android.calculator2,com.miui.calculator"
+    android:accessibilityFeedbackType="feedbackVisual" android:accessibilityFlags="flagReportViewIds"
+    android:notificationTimeout="80" android:canRetrieveWindowContent="true"
+    android:description="@string/about_pilot"/>
