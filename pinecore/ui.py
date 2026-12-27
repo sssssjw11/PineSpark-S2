@@ -49,6 +49,7 @@ APP_ACCENTS: Dict[str, RgbColor] = {
     "pinesketch": (52, 211, 153),  # 荧光薄荷绿
     "pinelink": (167, 139, 250),   # 电光紫罗兰
     "pinedive": (251, 146, 60),    # 跳伞霓虹橙
+    "pinehome": (0, 196, 167),     # 米家青绿
 }
 
 BUTTON_VARIANTS = ("primary", "secondary", "ghost", "danger_outline", "active")

@@ -51,6 +51,7 @@ from pinecore.hardware import (  # noqa: E402
 from pinecore.hid_bridge import HidBridge  # noqa: E402
 from pinecore.lx04_bridge import Lx04BridgeClient  # noqa: E402
 from pinecore.map_client import MapClient  # noqa: E402
+from pinecore.mijia_bridge import MijiaBridge  # noqa: E402
 from pinecore.ui import (  # noqa: E402
     APP_ACCENTS,
     FpsMeter,
@@ -662,6 +663,7 @@ class PineSketchApp:
         self.compiler = UiCompiler(self.map_client)
         self.hid = HidBridge(dry_run=self.dry_run)
         self.lx04 = Lx04BridgeClient.from_config(self.cfg, dry_run=self.dry_run)
+        self.mijia = MijiaBridge.from_config(self.cfg, auto_load_session=not self.dry_run)
         self.hover = HoverTriggerController(hover_ms=350.0, cooldown_sec=0.85, executor=self._execute_action)
         self.gaze_gate = GazeAsdGate()
         self.buttons = build_ui_buttons()
@@ -772,6 +774,11 @@ class PineSketchApp:
                 if spec.lx04_action == "tts":
                     return self.lx04.send_tts(spec.lx04_text or "白纸遥控器已触发", force=True)
                 return self.lx04.send_action(spec.lx04_action, {"source": "pinesketch"}, force=True)
+            if spec.target == "mijia":
+                res = self.mijia.execute_safe_shortcut(spec.mijia_shortcut, source="pinesketch")
+                self._status = res.message
+                self.toast.show(res.message, "ok" if res.ok else "warn")
+                return res.ok
             return False
 
         if not self._action_lock.acquire(blocking=False):
@@ -786,6 +793,10 @@ class PineSketchApp:
                         self.lx04.send_tts(spec.lx04_text or "白纸遥控器已触发", force=True)
                     else:
                         self.lx04.send_action(spec.lx04_action, {"source": "pinesketch"}, force=True)
+                elif spec.target == "mijia":
+                    res = self.mijia.execute_safe_shortcut(spec.mijia_shortcut, source="pinesketch")
+                    self._status = res.message
+                    self.toast.show(res.message, "ok" if res.ok else "warn")
             except Exception:
                 pass
             finally:

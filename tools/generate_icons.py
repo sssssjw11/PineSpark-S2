@@ -394,6 +394,41 @@ def generate_pinedive_icon(out_path: Path) -> None:
     _save_icon(c, out_path)
 
 
+def generate_pinehome_icon(out_path: Path) -> None:
+    """PineHome：米家青绿深石墨底板 + 极简建筑屋顶与空间轮廓 + 顶部三弧无线波纹 + 中央发光家居光核。"""
+    c = _make_base_icon((0, 196, 167), (56, 189, 248))
+    fg = np.zeros_like(c)
+
+    teal = _rgb_to_bgr((0, 196, 167)) + (255,)
+    mint = _rgb_to_bgr((153, 246, 228)) + (255,)
+    cyan = _rgb_to_bgr((56, 189, 248)) + (255,)
+    slate_dark = _rgb_to_bgr((14, 24, 32)) + (255,)
+
+    # 顶部三道居中 Wi-Fi / MIoT 无线弧（极简几何平衡）
+    arc_cx, arc_cy = 256, 178
+    for r, col, thick in ((94, cyan, 10), (62, teal, 11)):
+        cv2.ellipse(fg, (arc_cx, arc_cy), (r, r), 0, 222, 318, col, thick, cv2.LINE_AA)
+
+    # 房屋主体轮廓（圆润屋顶 + 实体深色填充 + 青绿描边）
+    roof = np.array([[132, 260], [256, 160], [380, 260]], dtype=np.int32)
+    house_pts = np.array([[166, 250], [256, 176], [346, 250], [346, 396], [166, 396]], dtype=np.int32)
+    cv2.fillConvexPoly(fg, house_pts, slate_dark, cv2.LINE_AA)
+    cv2.polylines(fg, [house_pts], True, teal, 16, cv2.LINE_AA)
+    cv2.polylines(fg, [roof], False, mint, 22, cv2.LINE_AA)
+
+    # 中央 MIoT 电源/光核（圆环 + 顶竖线 + 柔光中心）
+    cv2.circle(fg, (256, 312), 48, teal, 11, cv2.LINE_AA)
+    cv2.ellipse(fg, (256, 312), (48, 48), 0, 242, 298, slate_dark, 18, cv2.LINE_AA)
+    cv2.line(fg, (256, 256), (256, 304), mint, 13, cv2.LINE_AA)
+    cv2.circle(fg, (256, 318), 11, cyan, -1, cv2.LINE_AA)
+
+    # 底座水平小指示条
+    _draw_rounded_box(fg, 206, 412, 306, 426, 7, (0, 196, 167), -1)
+
+    _blend_layer(c, fg[:, :, :3], fg[:, :, 3].astype(np.float32) / 255.0)
+    _save_icon(c, out_path)
+
+
 def generate_all(root: Path = PROJECT_ROOT) -> None:
     apps_dir = root / "apps"
     generate_pinedeck_icon(apps_dir / "pinedeck" / "icon.png")
@@ -402,8 +437,9 @@ def generate_all(root: Path = PROJECT_ROOT) -> None:
     generate_pinesketch_icon(apps_dir / "pinesketch" / "icon.png")
     generate_pinelink_icon(apps_dir / "pinelink" / "icon.png")
     generate_pinedive_icon(apps_dir / "pinedive" / "icon.png")
+    generate_pinehome_icon(apps_dir / "pinehome" / "icon.png")
 
 
 if __name__ == "__main__":
     generate_all()
-    print("Generated 6 PineSpark-S2 icons (128x128 RGBA PNG, 4x supersampled).")
+    print("Generated 7 PineSpark-S2 icons (128x128 RGBA PNG, 4x supersampled).")

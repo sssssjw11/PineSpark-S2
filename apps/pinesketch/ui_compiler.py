@@ -54,12 +54,13 @@ class ActionSpec:
     """经过安全审查的固定动作映射（严禁动态命令执行）。"""
 
     action_id: str
-    target: str               # "hid" | "lx04"
+    target: str               # "hid" | "lx04" | "mijia"
     label: str
     modifiers: int = 0
     keycode: int = 0
     lx04_action: str = ""
     lx04_text: str = ""
+    mijia_shortcut: str = ""
 
 
 # 严格动作白名单（对齐标准 8B Boot Keyboard Page 0x07 与 LX04 桥接动作）
@@ -86,6 +87,13 @@ ALLOWED_ACTIONS: Dict[str, ActionSpec] = {
     "lx04_vol_up": ActionSpec("lx04_vol_up", "lx04", "小爱加音", lx04_action="vol_up"),
     "lx04_vol_down": ActionSpec("lx04_vol_down", "lx04", "小爱减音", lx04_action="vol_down"),
     "lx04_tts_ready": ActionSpec("lx04_tts_ready", "lx04", "小爱播报", lx04_action="tts", lx04_text="白纸遥控器已触发"),
+    # 联动米家 MIoT（严格仅限安全环境/照明/窗帘/场景动作，严禁门锁/断路器/安防）
+    "mijia_light_toggle": ActionSpec("mijia_light_toggle", "mijia", "米家灯光", mijia_shortcut="light_toggle"),
+    "mijia_fan_toggle": ActionSpec("mijia_fan_toggle", "mijia", "米家风扇", mijia_shortcut="fan_toggle"),
+    "mijia_ac_toggle": ActionSpec("mijia_ac_toggle", "mijia", "米家空调", mijia_shortcut="ac_toggle"),
+    "mijia_curtain_toggle": ActionSpec("mijia_curtain_toggle", "mijia", "米家窗帘", mijia_shortcut="curtain_toggle"),
+    "mijia_scene_home": ActionSpec("mijia_scene_home", "mijia", "回家场景", mijia_shortcut="scene_home"),
+    "mijia_scene_movie": ActionSpec("mijia_scene_movie", "mijia", "观影场景", mijia_shortcut="scene_movie"),
 }
 
 # 手写中英文标签到白名单动作的受控别名表（仅映射到 ALLOWED_ACTIONS 内条目）
@@ -119,6 +127,23 @@ _LABEL_ALIASES: Tuple[Tuple[str, str], ...] = (
     ("放映", "slideshow"),
     ("音量+", "vol_up"),
     ("音量-", "vol_down"),
+    ("吸顶灯", "mijia_light_toggle"),
+    ("台灯", "mijia_light_toggle"),
+    ("开灯", "mijia_light_toggle"),
+    ("关灯", "mijia_light_toggle"),
+    ("lamp", "mijia_light_toggle"),
+    ("light", "mijia_light_toggle"),
+    ("风扇", "mijia_fan_toggle"),
+    ("fan", "mijia_fan_toggle"),
+    ("空调", "mijia_ac_toggle"),
+    ("ac", "mijia_ac_toggle"),
+    ("窗帘", "mijia_curtain_toggle"),
+    ("curtain", "mijia_curtain_toggle"),
+    ("回家", "mijia_scene_home"),
+    ("scene", "mijia_scene_home"),
+    ("观影", "mijia_scene_movie"),
+    ("影院", "mijia_scene_movie"),
+    ("movie", "mijia_scene_movie"),
 )
 
 DEFAULT_OFFLINE_SEQUENCE = ("play_pause", "next_track", "screenshot", "page_next")

@@ -194,6 +194,20 @@
         "mobile_python_tests": 24,
         "android_robolectric_api30_api35": "88 passed, 0 skipped (including BoardTest TLS roundtrip & ringBadgeAndEdgeClamping)",
         "visual_check": "pass (step-numbered forest-green pill badges on Pointer.Ring, 4/4 marker lock indicators, IMU shake stop + B25 flash)"
+      },
+      "pinehome": {
+        "exit_code": 0,
+        "version": "1.0.0",
+        "point_fps": 9.5,
+        "rooms_fps": 9.0,
+        "scenes_fps": 9.6,
+        "pair_fps": 10.0,
+        "web_port": 8787,
+        "live_xiaomi_qr_decoded_on_board": true,
+        "live_xiaomi_qr_length_bytes": 136,
+        "demo_qr_decoded_on_pc": "https://home.mi.com/demo/pinespark-s2-bind",
+        "screenshots": ["pinehome_point.png", "pinehome_rooms.png", "pinehome_scenes.png", "pinehome_pair.png"],
+        "visual_check": "pass (mijia teal deep-graphite HUD, zero truncation, 4/4 scenes & rooms unclipped, QR clean & full-frame decoded, live ticket PNG deleted immediately)"
       }
     },
     "11_final_health_and_regression": {
@@ -211,9 +225,9 @@
       "dmesg_oom_or_dwc3_errors": 0,
       "sha256_root_vs_maixapp_diffs": [],
       "pc_compileall": "0 errors",
-      "pc_pytest": "129 passed (93 core/apps + 16 spikes + 13 pinelink + 7 pinedive)",
+      "pc_pytest": "145 passed (93 core/apps + 16 spikes + 13 pinelink + 7 pinedive + 16 pinehome/miot)",
       "pinelens_workbench_edge_js_check": "node --check rc=0, Edge headless 1280x820 rendered cleanly, zero CDN",
-      "skydrive_and_pinedive_js_check": "node --check rc=0 for both :8785 SkyDrive and :8786 PineDive companion web apps"
+      "skydrive_and_pinedive_js_check": "node --check rc=0 for :8785 SkyDrive, :8786 PineDive, and :8787 PineHome companion web apps"
     }
   },
   "code_fixes_applied": [

@@ -4,15 +4,16 @@
 
 # PineSpark-S2 · 松果 CAM 参赛项目矩阵
 
-**面向「火种计划 S2」的 7 大端云协同 AI 硬件应用（6 款 MaixPy 原生应用 + 真安卓双端联动 `PineDive Live 0.3.0`） + 1 套零硬编码产品级底座 `PineCore`**
+**面向「火种计划 S2」的 8 大端云协同 AI 硬件应用（7 款 MaixPy 原生应用 + 真安卓双端联动 `PineDive Live 0.3.0`） + 1 套零硬编码产品级底座 `PineCore`**
 
-*深石墨原生触控 HUD · 零板端 Pillow · 零硬编码密钥 · 端侧毫秒级实时闭环 · 真机 129/129 单测 + 88 项跨端 TLS 联调全验*
+*深石墨原生触控 HUD · 零板端 Pillow · 零硬编码密钥 · 零依赖接入米家 MIoT · 真机 145/145 单测 + 88 项跨端 TLS 联调全验*
 
 [![Platform](https://img.shields.io/badge/Hardware-MaixCAM2%20%2F%20%E6%9D%BE%E6%9E%9C%20CAM-0ea5e9)](#)
 [![MaixPy](https://img.shields.io/badge/MaixPy-4.12.6%20%2F%20Python%203.13-22c55e)](#)
 [![Release](https://img.shields.io/badge/Release-v0.3.0-183832)](https://github.com/sssssjw11/PineSpark-S2/releases/tag/v0.3.0)
-[![Tests](https://img.shields.io/badge/pytest-129%20passed-34d399)](#)
+[![Tests](https://img.shields.io/badge/pytest-145%20passed-34d399)](#)
 [![CrossPlatform](https://img.shields.io/badge/Robolectric%2B%E5%AE%9E%E6%9D%BF%20TLS-88%20passed-14b8a6)](#)
+[![Mijia](https://img.shields.io/badge/Mijia%20MIoT-%E9%9B%B6%E4%BE%9D%E8%B5%96%E6%89%AB%E7%A0%81%E7%9B%B4%E8%BF%9E-00c4a7)](apps/pinehome/README.md)
 [![Sandbox FPS](https://img.shields.io/badge/PineSketch%20Sandbox-13.3%20FPS%20(13.3x)-f59e0b)](#)
 [![License](https://img.shields.io/badge/License-MIT-64748b)](LICENSE)
 
@@ -112,10 +113,27 @@
     </td>
   </tr>
   <tr>
-    <td colspan="2" align="center">
-      <img src="artifacts/board_verify/pinedive_privacy.png" alt="PineDive 隐私黑屏遮罩" width="48%" /><br/>
+    <td align="center">
+      <img src="artifacts/board_verify/pinedive_privacy.png" alt="PineDive 隐私黑屏遮罩" width="100%" /><br/>
       <b>PineDive（隐私涂黑盾 · 网银场景）· 10.7 FPS</b><br/>
       <sub><code>盾:2</code> 自动涂黑银行卡与支付密码框 <code>[MASKED]</code> · 亮黄高危确认门控 · <code>Fn×2</code>/甩机急停</sub>
+    </td>
+    <td align="center">
+      <img src="artifacts/board_verify/pinehome_point.png" alt="PineHome 实景指物控米家" width="100%" /><br/>
+      <b>PineHome（米家实景指物控）· 9.5 FPS</b><br/>
+      <sub>米家青绿主题 · 对准家电按 <code>[Fn]</code> 识物 · 亮度/温度直控 · 右上甩机场景提醒</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="artifacts/board_verify/pinehome_rooms.png" alt="PineHome 房间设备控台" width="100%" /><br/>
+      <b>PineHome（房间设备控台 & 一键场景）· 9.0 FPS</b><br/>
+      <sub>按房间筛选 2×2 卡片 · 状态进度条 · 门锁/断路器高危锁 · 插座/离家全关强确认</sub>
+    </td>
+    <td align="center">
+      <img src="artifacts/board_verify/pinehome_pair.png" alt="PineHome 米家扫码直连" width="100%" /><br/>
+      <b>PineHome（零密码米家扫码绑定）· 10.0 FPS</b><br/>
+      <sub>V1..12 原生矩阵二维码（实证 136B 小米活码整图秒解）· <code>:8787</code> 伴侣台 · 0600 存储</sub>
     </td>
   </tr>
 </table>
@@ -125,31 +143,33 @@
 > 由 [`tools/generate_icons.py`](tools/generate_icons.py)（纯 `cv2 + numpy`，零 Pillow 依赖）离线生成：统一深石墨超椭圆金属渐变底板 + 顶部玻璃高光环 + 专属强调色光晕，成套辨识度极高（`PineDive Live` 搭配专属森系墨绿独立图标）。
 
 <p align="center">
-  <img src="apps/pinedeck/icon.png" width="76" alt="PineDeck Icon" />&nbsp;&nbsp;
-  <img src="apps/pinesight/icon.png" width="76" alt="PineSight Icon" />&nbsp;&nbsp;
-  <img src="apps/pinelens/icon.png" width="76" alt="PineLens Icon" />&nbsp;&nbsp;
-  <img src="apps/pinesketch/icon.png" width="76" alt="PineSketch Icon" />&nbsp;&nbsp;
-  <img src="apps/pinelink/icon.png" width="76" alt="PineLink Icon" />&nbsp;&nbsp;
-  <img src="apps/pinedive/icon.png" width="76" alt="PineDive Icon" />&nbsp;&nbsp;
-  <img src="apps/divelive/icon.png" width="76" alt="PineDive Live Icon" />
+  <img src="apps/pinedeck/icon.png" width="70" alt="PineDeck Icon" />&nbsp;&nbsp;
+  <img src="apps/pinesight/icon.png" width="70" alt="PineSight Icon" />&nbsp;&nbsp;
+  <img src="apps/pinelens/icon.png" width="70" alt="PineLens Icon" />&nbsp;&nbsp;
+  <img src="apps/pinesketch/icon.png" width="70" alt="PineSketch Icon" />&nbsp;&nbsp;
+  <img src="apps/pinelink/icon.png" width="70" alt="PineLink Icon" />&nbsp;&nbsp;
+  <img src="apps/pinedive/icon.png" width="70" alt="PineDive Icon" />&nbsp;&nbsp;
+  <img src="apps/divelive/icon.png" width="70" alt="PineDive Live Icon" />&nbsp;&nbsp;
+  <img src="apps/pinehome/icon.png" width="70" alt="PineHome Icon" />
 </p>
 <p align="center">
-  <sub><code>PineDeck</code> · <code>PineSight</code> · <code>PineLens</code> · <code>PineSketch</code> · <code>PineLink</code> · <code>PineDive</code> · <code>PineDive Live</code></sub>
+  <sub><code>PineDeck</code> · <code>PineSight</code> · <code>PineLens</code> · <code>PineSketch</code> · <code>PineLink</code> · <code>PineDive</code> · <code>PineDive Live</code> · <code>PineHome</code></sub>
 </p>
 
 ---
 
-## 7 大独立参赛项目全景与防撞车闭环
+## 8 大独立参赛项目全景与防撞车闭环
 
 | 项目 / MaixApp ID | 核心定位 | 关键端云闭环与防撞车差异点 | 主题色 |
 |---|---|---|---|
 | **[PineDeck Pro](apps/pinedeck/README.md)**<br/>`pinespark_deck` | 零机械臂 AI Dock · 纸单审单 · 口袋 AI KVM | 区别于单纯遥控或单向语音输入：**视觉 OCR → 强审单 4 步状态机（改字段退回强审）→ 静态命令黑名单硬拦截 → 双通道物理注入**（ASCII 直敲 / 中文 PowerShell UTF-8 Base64 剪贴板，绕过 Win+R 259 字符截断）+ IMU 甩机物理急停 `Esc + Ctrl+Z`；支持 `Shift防IME` 与 O5 口头改字段。 | 冰青 `#38bdf8` |
 | **[PineSight Pro](apps/pinesight/README.md)**<br/>`pinespark_sight` | 断网救命 TTC 碰撞引擎 · 3D 手物对齐 · Odradek 雷达 | **默认 `实景+雷达HUD` 不遮画面，一键切 `纯深度热力图`**；`YOLO26Depth` 真实米数 5 区 TTC 预警（左/中/右/头顶防撞头/地面台阶防踩空）+ 暗夜 `B25` 爆闪反向警示；手部深度严格复用同一张深度张量（绝不混用 `HandLandmarks` 相对深度轴）；`YOLOWorld` Odradek 声纳寻物雷达 + `MeloTTS` 离线语音（单声卡分时让出给云端问答）。 | 青碧 `#22d3ee` |
 | **[PineLens Pro](apps/pinelens/README.md)**<br/>`pinespark_lens` | 热靴 6 轴物理构图仪 · 场记卡 · O5 双边导演 | **绝不做“拍完毒舌短评”**，聚焦**按快门前**的毫秒级物理守门：`LSM6DSOW` 水平仪 + `YOLO11n-Pose` 切关节/留白/三分法 + `DepthAnything V2` 防头顶长电线杆；零麦克风独占（IMU 冲击/侧键/全绿灯自动截帧）；内置 `:8783` **零外网暗色电影场记工作台**（KPI、筛选、自动轮询、弹窗预览、Excel CSV / DaVinci EDL 导出）。 | 琥珀金 `#f59e0b` |
-| **[PineSketch](apps/pinesketch/README.md)**<br/>`pinespark_sketch` | 白纸即系统 · 手绘遥控器 · 活物理关卡 · 视线唇动 | 一张 A4 白纸秒变三种形态：① **手绘按钮遥控器**（单应性追踪 + 离线/VLM 编译 + **动作白名单防越权** + 食指悬停触发 HID/小爱）；② **墨迹物理活关卡**（倾斜机身改重力 + 像素机甲小人 + 添墨救人）；③ **视线 + 唇动 ASD 零唤醒词护盾**（`yolov8n_face` + 478 点 `FaceLandmarks`，低头画画/旁人聊天零误触）。 | 薄荷绿 `#34d399` |
+| **[PineSketch](apps/pinesketch/README.md)**<br/>`pinespark_sketch` | 白纸即系统 · 手绘遥控器 · 活物理关卡 · 视线唇动 | 一张 A4 白纸秒变三种形态：① **手绘按钮遥控器**（单应性追踪 + 离线/VLM 编译 + **动作白名单防越权** + 食指悬停触发 HID/小爱/**米家安全动作**）；② **墨迹物理活关卡**（倾斜机身改重力 + 像素机甲小人 + 添墨救人）；③ **视线 + 唇动 ASD 零唤醒词护盾**（`yolov8n_face` + 478 点 `FaceLandmarks`，低头画画/旁人聊天零误触）。 | 薄荷绿 `#34d399` |
 | **[PineLink](apps/pinelink/README.md)**<br/>`pinespark_link` | 安卓跨端 AI 语音副驾 · 双引擎控机 · **50 GB 随身 AI SkyDrive** | 无线 ADB + 免驱 USB/BLE HID 双引擎控机 + **纯 Python 原生矩阵二维码（OpenCV 全图秒解 `:8785`）** + 64 KiB 流式上传 / SHA-256 秒传去重 / AI 视觉标签检索 + 网页配对无线 ADB。 | 紫罗兰 `#a78bfa` |
 | **[PineDive](apps/pinedive/README.md)**<br/>`pinespark_dive` | **手机的硬件版 Skydive** · 致敬 43K Star 开源 `Freefall` | **`FastDecider` + `BigPlanner` 快慢双脑分离** + 流式逐行 Action DSL + **4 模式硬约束**（`DRY / GUIDE只画不点 / BG无障碍 / DRIVE解锁`）+ 黄色点击穿透引导墨迹 + `PrivacyBlackout` 密码框涂黑 `[MASKED]` + `Esc×2`/`Fn×2`/甩机三重急停 + `:8786` 伴侣页与 `:18786` MCP HTTP。 | 跳伞橙 `#fb923c` |
 | **[松手 · PineDive Live 0.3.0](mobile/README.md)**<br/>`pinespark_live` | **真安卓 App + 松果双向扫码联动**（0.3.0 最新版） | 同签名覆盖安装 `PineDive-Live.apk`（119 KB）+ **带步骤编号与标签胶囊的悬浮提示圈（自动避边）** + 松果 **`640px` 实时 `4/4` ArUco 角标绿灯预检** + `LSM6DSOW` 甩机急停闪 `B25` + `88` 项 Robolectric API 30/35 实板 TLS 联调 0 跳过。 | 森系墨绿 `#183832` |
+| **[PineHome](apps/pinehome/README.md)**<br/>`pinespark_home` | **米家空间视觉遥控器** · 扫码直连 · 白纸控家电 | 纯 Python 零依赖 MIoT 底座（`RC4-drop1024 + SHA-256/1`，`0600` 会话存储 + `passToken` 静默续期）+ V1..12 原生二维码直连 + **`MiniCPM-V-4.7` 指物识别** + **`LSM6DSOW` 甩机场景** + `MijiaSafetyGuard` 门锁/安防高危强拦截 + `:8787` 零 CDN 伴侣台 + 打通 `PineSketch` 白纸手绘控家电。 | 米家青绿 `#00c4a7` |
 
 ---
 
@@ -157,14 +177,15 @@
 
 ```mermaid
 flowchart TB
-  subgraph Apps["六大独立参赛应用 (/maixapp/apps/pinespark_*)"]
+  subgraph Apps["八大独立参赛应用 (/maixapp/apps/pinespark_*)"]
     direction LR
     PD["PineDeck Pro<br/>AI Dock / KVM"]
     PS["PineSight Pro<br/>TTC / 手物 / 雷达"]
     PL["PineLens Pro<br/>构图仪 / 场记台"]
-    PK["PineSketch<br/>白纸UI / 物理关卡"]
+    PK["PineSketch<br/>白纸UI / 控米家"]
     PN["PineLink 2.0<br/>SkyDrive / 双引擎"]
     PV["PineDive<br/>Freefall 手机Skydive"]
+    PH["PineHome<br/>米家指物 / :8787"]
   end
 
   subgraph Core["pinecore/ 零硬编码产品级共享底座"]
@@ -174,6 +195,7 @@ flowchart TB
     AB["audio_bus.py<br/>单声卡分时独占<br/>card 0 Subdevices 1/1"]
     HID["hid_bridge.py<br/>8B 键盘 / 6B 触摸板<br/>中文 Base64 双通道"]
     MAP["map_client.py<br/>严格 TLS CA bundle<br/>禁重定向 · 非思考模式"]
+    MJ["mijia_bridge.py<br/>零依赖 MIoT / RC4<br/>qr_matrix V1..12<br/>SafetyGuard 护栏"]
     CFG["config.py<br/>env → pinea → o5<br/>零硬编码脱敏读取"]
   end
 
@@ -187,7 +209,9 @@ flowchart TB
   Apps --> Core
   Core --> Board
   MAP -->|"HTTPS (enable_thinking=false)"| CLOUD["面壁 MAP 云端<br/>MiniCPM-V-4.7 / OCR-1.0 / VoxCPM2"]
+  MJ -->|"HTTPS RC4-drop1024"| MIOT["小米 MIoT 云端<br/>扫码登录 / 设备 / 场景"]
   PL -.->|":8783 局域网"| SLATE["浏览器暗色场记工作台<br/>CSV / CMX 3600 EDL"]
+  PH -.->|":8787 局域网"| HOMEWEB["浏览器米家伴侣台<br/>SVG 扫码 / 审计流"]
 ```
 
 ---
@@ -224,10 +248,11 @@ flowchart TB
 | `PineLink`（`AUTO` / `SkyDrive` / `HID`） | ✅ PASS | `AUTO` **9.5 FPS** / `SkyDrive` **8.7 FPS**（HUD 8.8fps，**`cv2.QRCodeDetector` 全图直解 `http://192.168.31.108:8785`**）/ `HID` **9.3 FPS**，`RC=0` |
 | `PineDive`（`GUIDE` / `PRIVACY`） | ✅ PASS | `GUIDE` **10.0 FPS**（HUD 10.1fps，`:8786` 伴侣页实活）/ `PRIVACY` **10.6 FPS**（HUD 10.7fps，`盾:2` 银行卡与密码框 `[MASKED]`），`RC=0` |
 | `松手 · PineDive Live 0.3.0` | ✅ PASS | 板端 `--smoke 2.5` **36 帧 / 14.4 FPS** 零异常；`mobile/check.ps1` **85 Java + 24 Python** 全过；Robolectric API 30 & 35 + 实板双向 TLS **`88 passed, 0 skipped`**；APK **119,451 B** 同证书可覆盖安装 |
+| `PineHome`（米家空间遥控） | ✅ PASS | `point` **9.5** / `rooms` **9.0** / `scenes` **9.6** / `pair` **10.0 FPS**，`RC=0`；**真实 136 B 小米官方登录二维码板端整图秒解**（`DECODED_OK: True`，活票据图即毁）；演示码 PC OpenCV 精准解码；`:8787` JS 过 `node --check` |
 | `YOLO26Depth` / `Pose+DA` 独立基准 | ✅ PASS | `YOLO26Depth` 9.33 FPS（0 NaN，CMM 102 MB）；`Pose+DA` 6.79 FPS（`closer_is_larger=True`） |
 | `MeloTTS` 离线语音 / MAP 云端 | ✅ PASS | `MeloTTS` 推理 1.36 s（`ai_isp: 1→0→1`）；`MiniCPM-V-4.7-35B-A3B` 1025 ms |
-| 板端一致性与收尾健康 | ✅ PASS | `launcher.service=active`；`busy` 锁不存在；`ai_isp=1`；`[pinespark_dive]` 与 `[pinespark_link]` 均已注册；`wlan0` 在线；剩余空间 `49.5 GB` |
-| PC 静态编译 + 全量单测 | ✅ PASS | `compileall` 0 错；`pytest` **129/129 passed**（93 底座/4 主应用 + 16 Spike + 13 PineLink + 7 PineDive）；`:8783` / `:8785` / `:8786` 三套 Web JS 全过 `node --check` 零 CDN |
+| 板端一致性与收尾健康 | ✅ PASS | `launcher.service=active`；`busy` 锁不存在；`ai_isp=1`；8 大 `[pinespark_*]` 均已注册；`wlan0` 在线；剩余空间 `49.5 GB` |
+| PC 静态编译 + 全量单测 | ✅ PASS | `compileall` 0 错；`pytest` **145/145 passed**（93 底座/4 主应用 + 16 Spike + 13 PineLink + 7 PineDive + 16 PineHome/MIoT）；`:8783` / `:8785` / `:8786` / `:8787` 四套 Web JS 全过 `node --check` 零 CDN |
 
 ---
 
@@ -263,11 +288,11 @@ flowchart TB
 
 ```text
 PineSpark-S2/
-├── apps/                  # 7 个独立 MaixPy 板端应用（pinedeck/pinesight/pinelens/pinesketch/pinelink/pinedive/divelive）
+├── apps/                  # 8 个独立 MaixPy 板端应用（pinedeck/pinesight/pinelens/pinesketch/pinelink/pinedive/divelive/pinehome）
 ├── mobile/                # 「松手 · PineDive Live」安卓客户端源码、构建脚本、验证文档与 UI 实测截图
-├── pinecore/              # 零硬编码共享底座（UI 设计系统、硬件抽象、单声卡锁、HID 双通道、MAP 客户端）
+├── pinecore/              # 零硬编码共享底座（UI、硬件、单声卡锁、HID 双通道、MAP、qr_matrix V1..12、mijia_bridge MIoT）
 ├── tools/                 # 部署脚本、图标生成、USB HID 修复、板端自检与 Spike 批量运行工具
-├── tests/                 # 129 项 Python 单元测试（底座、主力应用、Spike、PineLink、PineDive）
+├── tests/                 # 145 项 Python 单元测试（底座、主力应用、Spike、PineLink、PineDive、PineHome/MIoT）
 ├── spikes/                # 4 大前沿新物种（PinePulse/PineTangi/PineStage/PineDrop）可证伪 Spike 实现
 ├── docs/proposals/        # 大胆新物种探索与 Spike 决策白皮书
 ├── artifacts/             # 真机验收报告、实拍截图画廊与 v0.3.0 SHA-256 校验文件（发行 ZIP/APK 见 GitHub Releases）
@@ -281,7 +306,7 @@ PineSpark-S2/
 ## 一键部署、启动、自检与回滚命令
 
 ### 1. 松果主屏直接点击
-重启/刷新后桌面已注册 7 枚新图标：`PineDeck Pro`、`PineSight Pro`、`PineLens Pro`、`PineSketch`、`PineLink`、`PineDive`、`Dive Live`（`PineDive Live 0.3.0`）。
+重启/刷新后桌面已注册 8 枚新图标：`PineDeck Pro`、`PineSight Pro`、`PineLens Pro`、`PineSketch`、`PineLink`、`PineDive`、`Dive Live`（`PineDive Live 0.3.0`）、`PineHome`（米家空间遥控器）。
 
 ### 2. SSH 命令行启动（先停 `launcher.service` 释放摄像头，用后恢复）
 ```bash
@@ -294,16 +319,17 @@ python3 /maixapp/apps/pinespark_sketch/main.py --mode sandbox --demo-paper
 python3 /maixapp/apps/pinespark_link/main.py --view skydrive       # 或 --view control
 python3 /maixapp/apps/pinespark_dive/main.py --mode guide --demo guide_renew
 python3 /maixapp/apps/pinespark_live/main.py                       # 松手 · PineDive Live 0.3.0
+python3 /maixapp/apps/pinespark_home/main.py --mode point          # PineHome 米家空间控（或 --mode pair 扫码绑定）
 
 systemctl start launcher.service
 ```
 
 ### 3. PC 端一键运维（PowerShell，在仓库根目录执行；绕过 TUN 代理须带 `-b`）
 ```powershell
-# 重新生成 6 枚 4x 超采样桌面图标（纯 cv2 + numpy）
+# 重新生成 7 枚 4x 超采样桌面图标（纯 cv2 + numpy）
 python tools/generate_icons.py
 
-# PC 端编译检查与全量 129 项单测
+# PC 端编译检查与全量 145 项单测
 python -m compileall -q .
 python -m pytest -v tests
 

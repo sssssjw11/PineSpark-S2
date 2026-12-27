@@ -423,8 +423,9 @@ def test_qr_matrix_opencv_roundtrip_decode():
 
     with pytest.raises(ValueError):
         encode_qr_matrix("")
+    # 共享 qr_matrix 已升级至 Version 12 ECC-M（容量约 287 B），此处校验超上限仍严格抛错
     with pytest.raises(ValueError):
-        encode_qr_matrix("a" * 120)
+        encode_qr_matrix("a" * 300)
 
 
 def test_skydrive_vault_dedup_security_and_ai_tag(tmp_path):

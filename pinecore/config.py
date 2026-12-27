@@ -20,6 +20,7 @@ DEFAULT_PINEA_CONFIG = "/root/pinea-one/.pinea_app.json"
 DEFAULT_O5_CONFIG = "/root/o5_config.json"
 DEFAULT_MODELBEST_BINDING = "/root/.config/modelbest/binding.json"
 DEFAULT_MODELBEST_KEY = "/root/.config/modelbest/device_p256.pem"
+DEFAULT_MIJIA_AUTH = "/root/.config/pinespark/mijia_auth.json"
 BUSY_LOCK_PATH = "/maixapp/modelbest/run/busy"
 FONT_PATH = "/maixapp/share/font/SourceHanSansCN-Regular.otf"
 BACKUP_DIR = "/root/pinespark_backup"
@@ -80,6 +81,8 @@ class RuntimeConfig:
     font_path: str = FONT_PATH
     local_tool_server_url: str = LOCAL_TOOL_SERVER_URL
     notify_local_tool_server: bool = False
+    mijia_auth_path: str = ""
+    mijia_country: str = "cn"
 
     @property
     def allowed_map_hosts(self) -> Tuple[str, ...]:
@@ -111,6 +114,8 @@ class RuntimeConfig:
             "home_ssids_count": len(self.home_ssids),
             "busy_lock_path": self.busy_lock_path,
             "font_path": self.font_path,
+            "mijia_country": self.mijia_country,
+            "mijia_auth_configured": bool(self.mijia_auth_path and Path(self.mijia_auth_path).is_file()),
         }
 
 
@@ -268,6 +273,14 @@ def load_config(
     tts_default = bool(pinea_cfg.get("tts_enabled", True))
     tts_enabled = _as_bool(environ.get("PINESPARK_TTS_ENABLED"), tts_default)
     notify_local = _as_bool(environ.get("PINESPARK_NOTIFY_LOCAL_TOOLS"), False)
+    env_mijia_auth = (environ.get("PINESPARK_MIJIA_AUTH") or "").strip()
+    if env_mijia_auth:
+        mijia_auth_path = env_mijia_auth
+    elif Path("/root/.config").is_dir():
+        mijia_auth_path = DEFAULT_MIJIA_AUTH
+    else:
+        mijia_auth_path = str(Path.home() / ".config" / "pinespark" / "mijia_auth.json")
+    mijia_country = (environ.get("PINESPARK_MIJIA_COUNTRY") or "cn").strip().lower() or "cn"
 
     return RuntimeConfig(
         map_env=map_env,
@@ -287,4 +300,6 @@ def load_config(
         font_path=(environ.get("PINESPARK_FONT_PATH") or FONT_PATH).strip(),
         local_tool_server_url=(environ.get("PINESPARK_LOCAL_TOOL_URL") or LOCAL_TOOL_SERVER_URL).strip().rstrip("/"),
         notify_local_tool_server=notify_local,
+        mijia_auth_path=mijia_auth_path,
+        mijia_country=mijia_country,
     )

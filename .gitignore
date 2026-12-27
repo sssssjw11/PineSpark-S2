@@ -19,6 +19,8 @@ mobile/android-test/.gradle/
 *.pfx
 .env
 .env.*
+*mijia*auth*.json
+miot_spec_cache.json
 
 # Large release archives & legacy binary packages (distributed via GitHub Releases)
 artifacts/*.zip
