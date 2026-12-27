@@ -86,6 +86,7 @@ if __package__:
         PaperControl,
         UiCompiler,
         build_demo_controls,
+        build_mijia_demo_controls,
         extract_index_fingertip_2d,
     )
 else:  # pragma: no cover - MaixApp 独立脚本启动路径
@@ -98,6 +99,7 @@ else:  # pragma: no cover - MaixApp 独立脚本启动路径
         PaperControl,
         UiCompiler,
         build_demo_controls,
+        build_mijia_demo_controls,
         extract_index_fingertip_2d,
     )
 
@@ -648,13 +650,15 @@ class PineSketchApp:
         mode: SketchMode = SketchMode.UI,
         dry_run: bool = False,
         demo_paper: bool = False,
+        demo_preset: str = "office",
         smoke_sec: float = 0.0,
         save_frame: str = "",
     ) -> None:
         self.cfg = load_config()
         self.mode = mode
         self.dry_run = bool(dry_run)
-        self.use_demo_paper = bool(demo_paper)
+        self.demo_preset = "mijia" if str(demo_preset).lower() == "mijia" else "office"
+        self.use_demo_paper = bool(demo_paper or self.demo_preset == "mijia")
         self.smoke_sec = max(0.0, float(smoke_sec))
         self.save_frame = save_frame.strip()
 
@@ -959,11 +963,24 @@ class PineSketchApp:
             self._status = "已切至视线+唇动 ASD 零唤醒词护盾"
             self.toast.show("已切至视线唇动 ASD", "info")
         elif action == "toggle_demo":
-            self.use_demo_paper = not self.use_demo_paper
+            if not self.use_demo_paper:
+                self.use_demo_paper = True
+                self.demo_preset = "office"
+                self.controls = build_demo_controls()
+                self.compile_source = "demo"
+                self._status = "已开启办公示范纸（PLAY/NEXT/SHOT/PAGE）"
+            elif self.demo_preset == "office":
+                self.demo_preset = "mijia"
+                self.controls = build_mijia_demo_controls()
+                self.compile_source = "demo"
+                self._status = "已切换米家示范纸（开灯/风扇/窗帘/观影）"
+            else:
+                self.use_demo_paper = False
+                self.demo_preset = "office"
+                self._status = "已切回摄像头自动锁纸"
             self._reset_demo_cache()
             self._last_detect_ts = -1e9
             self._last_sandbox_sync_ts = -1e9
-            self._status = "已开启内置示范白纸" if self.use_demo_paper else "已切回摄像头自动锁纸"
             self.toast.show(self._status, "warn" if self.use_demo_paper else "info")
         elif action == "recompile":
             if warped_bgr is not None:
@@ -1166,7 +1183,7 @@ class PineSketchApp:
                             if warped_bgr is not None:
                                 self._compile_async(warped_bgr, use_vlm=not is_demo_frame)
                             elif not self.controls:
-                                self.controls = build_demo_controls()
+                                self.controls = build_mijia_demo_controls() if self.demo_preset == "mijia" else build_demo_controls()
                                 self.compile_source = "demo"
 
                         if self._hand_model is not None and cam_img is not None and tf is not None and not is_demo_frame:
@@ -1250,6 +1267,7 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument("--mode", default="ui", choices=("ui", "sandbox", "gaze"))
     parser.add_argument("--dry-run", action="store_true", help="纯安全演练模式（无需松果硬件）")
     parser.add_argument("--demo-paper", action="store_true", help="强制使用内置 demo_canvas.png 零道具体验")
+    parser.add_argument("--demo-mijia", action="store_true", help="使用米家 4 键示范纸（开灯/风扇/窗帘/观影）")
     parser.add_argument("--smoke-sec", type=float, default=0.0, help="无人值守烟雾运行秒数")
     parser.add_argument("--save-frame", default="", help="保存 HUD 截图路径")
     return parser.parse_args(argv)
@@ -1257,13 +1275,18 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
 
 def main(argv: Optional[List[str]] = None) -> int:
     args = parse_args(argv)
+    preset = "mijia" if args.demo_mijia else "office"
     app = PineSketchApp(
         mode=SketchMode(args.mode),
         dry_run=args.dry_run,
-        demo_paper=args.demo_paper,
+        demo_paper=(args.demo_paper or args.demo_mijia),
+        demo_preset=preset,
         smoke_sec=args.smoke_sec,
         save_frame=args.save_frame,
     )
+    if args.demo_mijia:
+        app.controls = build_mijia_demo_controls()
+        app.compile_source = "demo"
     return app.run()
 
 

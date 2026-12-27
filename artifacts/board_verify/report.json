@@ -207,7 +207,38 @@
         "live_xiaomi_qr_length_bytes": 136,
         "demo_qr_decoded_on_pc": "https://home.mi.com/demo/pinespark-s2-bind",
         "screenshots": ["pinehome_point.png", "pinehome_rooms.png", "pinehome_scenes.png", "pinehome_pair.png"],
-        "visual_check": "pass (mijia teal deep-graphite HUD, zero truncation, 4/4 scenes & rooms unclipped, QR clean & full-frame decoded, live ticket PNG deleted immediately)"
+        "visual_check": "pass (mijia teal deep-graphite HUD, 2.0 telemetry temp pill, security tab, card -/+ steppers, 10s confirm countdown, :8787 NL bar & hub switcher)"
+      },
+      "pinemood": {
+        "exit_code": 0,
+        "version": "1.0.0",
+        "live_fps": 10.3,
+        "hud_live_fps": 9.3,
+        "demo_party_fps": 10.8,
+        "hud_demo_party_fps": 9.0,
+        "models": ["yolov8n_face.mud (0.81ms)", "face_emotion.mud (0.09ms, 64x64 GRAYSCALE)"],
+        "offline_privacy_ast": "pass (no MapClient import)",
+        "screenshots": ["pinemood_suggest.png", "pinemood_auto.png"],
+        "visual_check": "pass (rose-pink deep-graphite HUD, 35C/33C telemetry pill, 7-class micro-expression bars, unclipped 护眼灯75%·稳态 & 亮灯90%·拉开窗帘 cards, 零上传人脸 badge)"
+      },
+      "pinelockon": {
+        "exit_code": 0,
+        "version": "1.0.0",
+        "track_fps": 8.1,
+        "hud_track_fps": 7.8,
+        "demo_alert_fps": 10.5,
+        "hud_alert_fps": 9.8,
+        "model": "mixformer_v2.mud (53.0ms)",
+        "web_port": 8788,
+        "screenshots": ["pinelockon_track.png", "pinelockon_alert.png"],
+        "visual_check": "pass (sentinel-amber HUD, MixFormerV2 live lock box + laser trail, boil_watch 1.62x expansion red alert banner, :8788 web console passed node --check)"
+      },
+      "pinesketch_mijia": {
+        "exit_code": 0,
+        "fps": 11.1,
+        "demo": "mijia",
+        "screenshot": "pinesketch_mijia.png",
+        "visual_check": "pass (4 mijia controls 开灯/风扇/窗帘/观影 cleanly rendered)"
       }
     },
     "11_final_health_and_regression": {
@@ -225,9 +256,9 @@
       "dmesg_oom_or_dwc3_errors": 0,
       "sha256_root_vs_maixapp_diffs": [],
       "pc_compileall": "0 errors",
-      "pc_pytest": "145 passed (93 core/apps + 16 spikes + 13 pinelink + 7 pinedive + 16 pinehome/miot)",
+      "pc_pytest": "153 passed (93 core/apps + 16 spikes + 13 pinelink + 7 pinedive + 16 pinehome/miot + 8 ultimate_sprint)",
       "pinelens_workbench_edge_js_check": "node --check rc=0, Edge headless 1280x820 rendered cleanly, zero CDN",
-      "skydrive_and_pinedive_js_check": "node --check rc=0 for :8785 SkyDrive, :8786 PineDive, and :8787 PineHome companion web apps"
+      "skydrive_and_pinedive_js_check": "node --check rc=0 for :8785 SkyDrive, :8786 PineDive, :8787 PineHome, and :8788 PineLockOn web apps"
     }
   },
   "code_fixes_applied": [
@@ -244,6 +275,7 @@
     "review fixes: PineDeck EADDRINUSE auto-fallback (18782->18792 with Toast), fixed risk-stripe draw order under KV bg, always-on [Fn] hint & wider KVM/Touch row cols, toast anchored at y=258; PineSight centered 5-zone badges (inset=5), mode-aware top-bar status, wider Cloud QA bubble text, non-redundant sensor badge; PineLens bracketed 留白 badge, 景深:开/关 button text, Lightbox Escape close, toast at y=310; PineSketch UI toast at y=310, DEMO sandbox surface highlight restricted to lower playfield (rows 35..65), GAZE full-height bar tracks with 阈值 label and unclipped reason text",
     "apps/pinelink/*: implemented 5th standalone app PineLink (pinespark_link) with wireless ADB + USB/BLE HID dual engine, <5ms offline router + MiniCPM-V planner whitelist, high-risk confirmation guard + IMU shake emergency stop, :18785 O5 HTTP server (auto-fallback), 50 GB path-traversal-safe photo sync, electric violet HUD, 9 unit tests, and widened step/footer col limits after board visual check",
     "apps/pinelink 2.0 (qr_matrix.py, skydrive_hub.py, main.py, o5_tools.py): added pure-Python ISO/IEC 18004 ECC-M QR encoder (verified full-frame decoded from board screenshot by cv2.QRCodeDetector), 64 KiB streaming 50 GB AI SkyDrive vault with SHA-256 dedup & AI vision tagging, zero-CDN :8785 phone web console, and dual-view control/skydrive HUD",
-    "apps/pinedive/*: implemented 6th standalone app PineDive (pinespark_dive) inspired by open-source Freefall (walidboulanouar/freefall & colonelpanic8/freefall) and skyphone: streaming Action DSL, PrivacyBlackout masking (盾:2 bank demo), FastDecider + BigPlanner split, 4 hard modes (DRY/GUIDE/BG/DRIVE), click-through yellow ink overlay, triple stop (Escx2/Fnx2/IMU shake), :8786 companion web & :18786 MCP HTTP server, neon-orange parachute icon, and 7 unit tests"
+    "apps/pinedive/*: implemented 6th standalone app PineDive (pinespark_dive) inspired by open-source Freefall (walidboulanouar/freefall & colonelpanic8/freefall) and skyphone: streaming Action DSL, PrivacyBlackout masking (盾:2 bank demo), FastDecider + BigPlanner split, 4 hard modes (DRY/GUIDE/BG/DRIVE), click-through yellow ink overlay, triple stop (Escx2/Fnx2/IMU shake), :8786 companion web & :18786 MCP HTTP server, neon-orange parachute icon, and 7 unit tests",
+    "ultimate sprint (10/10 matrix): added pinecore/telemetry.py & TouchGestureTracker/ConfirmCountdown(10s) in ui.py, upgraded PineHome 2.0 (prop/get batch sync, NL command bar, security tab, card -/+ steppers, matrix hub switcher), PineSketch 2.0 (--demo-mijia 4-key sheet), PineLink 2.1 (Quick Clip cross-device clipboard), #9 PineMood (100% offline yolov8n_face + 64x64 GRAYSCALE face_emotion, zero MapClient import), #10 PineLockOn (MixFormerV2 one-tap object tracking + 4D sentinel + :8788 console), and docs/proposals/05-next-gen-2026.md"
   ]
 }

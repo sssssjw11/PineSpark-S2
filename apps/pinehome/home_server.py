@@ -121,9 +121,23 @@ HOME_HTML = r"""<!doctype html>
   <div class="top">
     <div class="brand"><span class="dot"></span><span>PineHome · 米家空间控制台</span><span class="badge" id="modeBadge">演示全屋</span></div>
     <div class="ctrl-row">
+      <button class="btn" id="jumpSkyBtn" title="随身 SkyDrive">SkyDrive :8785</button>
+      <button class="btn" id="jumpDiveBtn" title="PineDive 引导">Dive :8786</button>
+      <button class="btn" id="jumpLockBtn" title="PineLockOn 哨兵">LockOn :8788</button>
+      <button class="btn" id="jumpLensBtn" title="PineLens 场记">场记 :8783</button>
       <span class="sub" id="userLabel">未绑定账号</span>
       <button class="btn" id="syncBtn">同步设备</button>
       <button class="btn danger" id="logoutBtn">退出绑定</button>
+    </div>
+  </div>
+  <div class="card" style="padding:10px 14px;">
+    <div class="ctrl-row" style="gap:8px;">
+      <input type="text" id="nlInput" placeholder="自然语言控全屋：如 客厅灯 40% / 客厅空调 24度 / 影院观影 / 打开门锁…" style="flex:1;min-width:220px;background:#0b0f17;border:1px solid var(--brd);border-radius:99px;color:var(--txt);padding:7px 14px;font-size:13px;outline:none;" />
+      <button class="btn acc" id="nlRunBtn">执行指令</button>
+      <button class="btn" data-nl="客厅灯 40%">客厅灯 40%</button>
+      <button class="btn" data-nl="客厅空调 24度">空调 24°</button>
+      <button class="btn" data-nl="影院观影">影院观影</button>
+      <button class="btn danger" data-nl="打开门锁">验门锁拦截</button>
     </div>
   </div>
   <div class="grid-main">
@@ -395,6 +409,44 @@ HOME_HTML = r"""<!doctype html>
     });
   });
 
+  function jumpPort(port) {
+    var proto = window.location.protocol || "http:";
+    var host = window.location.hostname || "127.0.0.1";
+    window.open(proto + "//" + host + ":" + port, "_blank", "noopener");
+  }
+  document.getElementById("jumpSkyBtn").addEventListener("click", function () { jumpPort(8785); });
+  document.getElementById("jumpDiveBtn").addEventListener("click", function () { jumpPort(8786); });
+  document.getElementById("jumpLockBtn").addEventListener("click", function () { jumpPort(8788); });
+  document.getElementById("jumpLensBtn").addEventListener("click", function () { jumpPort(8783); });
+
+  function runNatural(text, confirmed) {
+    var t = String(text || "").trim();
+    if (!t) { showToast("请输入指令"); return; }
+    apiJson("POST", "/api/command", { text: t, confirmed: Boolean(confirmed) }).then(function (res) {
+      if (res.status === 403 && (res.data.needs_confirm || res.data.blocked)) {
+        if (!confirmed && window.confirm("安全拦截：" + (res.data.message || "敏感/高危操作") + "\n是否人工显式确认执行？")) {
+          runNatural(t, true);
+          return;
+        }
+      }
+      showToast(res.data.message || res.data.error || "已处理");
+      fetchState();
+    }).catch(function () { showToast("指令执行失败"); });
+  }
+  document.getElementById("nlRunBtn").addEventListener("click", function () {
+    runNatural(document.getElementById("nlInput").value, false);
+  });
+  document.getElementById("nlInput").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") runNatural(e.target.value, false);
+  });
+  document.querySelectorAll("[data-nl]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var cmd = btn.getAttribute("data-nl");
+      document.getElementById("nlInput").value = cmd;
+      runNatural(cmd, false);
+    });
+  });
+
   fetchState();
   window.setInterval(fetchState, 3000);
 })();
@@ -596,6 +648,24 @@ class PineHomeServer:
                     if parent.on_state_change:
                         parent.on_state_change()
                     code = 200 if res.ok else 403
+                    self._send_json(code, res.to_dict())
+                    return
+
+                if path == "/api/command":
+                    text = str(data.get("text") or "").strip()
+                    if not text:
+                        self._send_json(400, {"ok": False, "error": "empty_command", "message": "指令不能为空"})
+                        return
+                    try:
+                        confirmed = _parse_strict_bool(data.get("confirmed"), "confirmed")
+                    except ValueError as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                        return
+                    src = "web_confirm" if confirmed else "web"
+                    res = parent.bridge.execute_natural_command(text, confirmed=confirmed, source=src)
+                    if parent.on_state_change:
+                        parent.on_state_change()
+                    code = 200 if res.ok else (403 if (res.blocked or res.needs_confirm) else 400)
                     self._send_json(code, res.to_dict())
                     return
 

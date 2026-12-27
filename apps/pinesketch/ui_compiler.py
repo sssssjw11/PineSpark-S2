@@ -370,6 +370,30 @@ def compile_boxes_offline(warped_img: np.ndarray) -> CompiledUiResult:
     )
 
 
+def build_mijia_demo_controls(canvas_w: int = 640, canvas_h: int = 480) -> List[PaperControl]:
+    """米家联动示范纸 4 键布局（开灯 / 风扇 / 窗帘 / 观影场景，零道具演示白纸控家电）。"""
+    specs = (
+        ("开灯", "mijia_light_toggle", 0.055, 0.16, 0.26, 0.39),
+        ("风扇", "mijia_fan_toggle", 0.29, 0.16, 0.495, 0.39),
+        ("窗帘", "mijia_curtain_toggle", 0.525, 0.16, 0.73, 0.39),
+        ("观影", "mijia_scene_movie", 0.76, 0.16, 0.945, 0.39),
+    )
+    out: List[PaperControl] = []
+    for idx, (label, aid, x1, y1, x2, y2) in enumerate(specs, start=1):
+        spec = ALLOWED_ACTIONS[aid]
+        out.append(
+            PaperControl(
+                control_id=f"mijia_demo_{idx}",
+                label=label,
+                bbox=(round(x1 * canvas_w), round(y1 * canvas_h), round(x2 * canvas_w), round(y2 * canvas_h)),
+                action=spec.action_id,
+                target=spec.target,
+                confidence=1.0,
+            )
+        )
+    return out
+
+
 def build_demo_controls(canvas_w: int = 640, canvas_h: int = 480) -> List[PaperControl]:
     """对应 `demo_canvas.png` 透视矫正后的 4 个标准按钮兜底布局。"""
     specs = (

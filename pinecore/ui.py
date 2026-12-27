@@ -50,6 +50,8 @@ APP_ACCENTS: Dict[str, RgbColor] = {
     "pinelink": (167, 139, 250),   # 电光紫罗兰
     "pinedive": (251, 146, 60),    # 跳伞霓虹橙
     "pinehome": (0, 196, 167),     # 米家青绿
+    "pinemood": (244, 114, 182),   # 情绪玫瑰粉
+    "pinelockon": (234, 179, 8),   # 激光哨兵黄
 }
 
 BUTTON_VARIANTS = ("primary", "secondary", "ghost", "danger_outline", "active")
@@ -588,9 +590,10 @@ def draw_top_bar(
     pills: Optional[Sequence[Dict[str, object]]] = None,
     fn_hint: str = "",
     fps: Optional[float] = None,
+    telemetry: Optional[Tuple[str, RgbColor]] = None,
     height: int = 44,
 ) -> None:
-    """绘制统一深石墨硬件顶栏（左侧彩色竖标 + 标题 + 胶囊序列 + [Fn]提示/FPS；PC 安全 no-op）。
+    """绘制统一深石墨硬件顶栏（左侧彩色竖标 + 标题 + 胶囊序列 + 遥测/[Fn]/FPS；PC 安全 no-op）。
 
     `pills` 中每一项为 dict：`text`, `w`(可选), `fill`, `border`, `fg`, `dot_rgb`, `scale`。
     """
@@ -606,7 +609,7 @@ def draw_top_bar(
     tw, th = _measure_text(title, title_scale)
     _draw_text(img, 20, (bar_h - th) // 2, title, THEME["text"], scale=title_scale)
 
-    # 右侧固定信息区（FPS 与 [Fn] 提示）
+    # 右侧固定信息区（FPS、可选遥测温度徽标 与 [Fn] 提示）
     right_cursor = SCREEN_WIDTH - 10
     if fps is not None:
         fps_txt = f"{float(fps):4.1f}fps"
@@ -614,6 +617,26 @@ def draw_top_bar(
         right_cursor -= fw + 4
         _draw_text(img, right_cursor + 2, (bar_h - fh) // 2 + 1, fps_txt, THEME["muted"], scale=0.72)
         right_cursor -= 8
+    if telemetry is not None:
+        t_txt, t_rgb = str(telemetry[0] or ""), telemetry[1]
+        if t_txt:
+            ttw, _tth = _measure_text(t_txt, 0.62)
+            tpw = max(40, min(68, ttw + 14))
+            if right_cursor - tpw > 24 + tw:
+                right_cursor -= tpw
+                draw_pill(
+                    img,
+                    right_cursor,
+                    (bar_h - 22) // 2,
+                    tpw,
+                    22,
+                    t_txt,
+                    fill=THEME["bg"],
+                    border=t_rgb,
+                    fg=t_rgb,
+                    scale=0.60,
+                )
+                right_cursor -= 6
     if fn_hint:
         hw, _hh = _measure_text(fn_hint, 0.68)
         pw = max(56, min(108, hw + 14))
@@ -798,3 +821,163 @@ def draw_toast(
     if bar_w > 2:
         img.draw_line(px + 12, int(y) + ph - 2, px + 12 + bar_w, int(y) + ph - 2, color=make_color(dot_rgb), thickness=1)
     return True
+
+
+@dataclass(frozen=True)
+class TouchEvent:
+    """触屏手势事件：`tap`（释放边沿防连点）/ `swipe_left` / `swipe_right` / `long_press`。"""
+
+    kind: str
+    x: float
+    y: float
+    dx: float = 0.0
+    dy: float = 0.0
+
+
+class TouchGestureTracker:
+    """带释放边沿防连点、滑动翻页与长按识别的电容触屏手势跟踪器。"""
+
+    def __init__(
+        self,
+        *,
+        swipe_px: float = 64.0,
+        long_press_sec: float = 0.65,
+        debounce_sec: float = 0.14,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.swipe_px = max(24.0, float(swipe_px))
+        self.long_press_sec = max(0.25, float(long_press_sec))
+        self.debounce_sec = max(0.0, float(debounce_sec))
+        self._clock = clock
+        self._down: bool = False
+        self._sx: float = 0.0
+        self._sy: float = 0.0
+        self._lx: float = 0.0
+        self._ly: float = 0.0
+        self._down_ts: float = 0.0
+        self._long_fired: bool = False
+        self._last_tap_ts: float = -1e9
+
+    def update(self, x: float, y: float, pressed: bool, now: Optional[float] = None) -> Optional[TouchEvent]:
+        ts = self._clock() if now is None else float(now)
+        px, py = float(x), float(y)
+        if pressed:
+            if not self._down:
+                self._down = True
+                self._sx = px
+                self._sy = py
+                self._lx = px
+                self._ly = py
+                self._down_ts = ts
+                self._long_fired = False
+                return None
+            self._lx = px
+            self._ly = py
+            dx = px - self._sx
+            dy = py - self._sy
+            if not self._long_fired and (ts - self._down_ts) >= self.long_press_sec and math.hypot(dx, dy) < 24.0:
+                self._long_fired = True
+                return TouchEvent(kind="long_press", x=px, y=py, dx=dx, dy=dy)
+            return None
+
+        if not self._down:
+            return None
+
+        # 释放边沿结算
+        self._down = False
+        if self._long_fired:
+            return None
+        dx = self._lx - self._sx
+        dy = self._ly - self._sy
+        if abs(dx) >= self.swipe_px and abs(dx) >= 1.4 * abs(dy):
+            kind = "swipe_right" if dx > 0 else "swipe_left"
+            return TouchEvent(kind=kind, x=self._lx, y=self._ly, dx=dx, dy=dy)
+        if (ts - self._last_tap_ts) < self.debounce_sec:
+            return None
+        self._last_tap_ts = ts
+        return TouchEvent(kind="tap", x=self._sx, y=self._sy, dx=dx, dy=dy)
+
+
+class ConfirmCountdown:
+    """高危/敏感操作二次确认倒计时控制器（超时自动取消防悬停误点）。"""
+
+    def __init__(self, duration_sec: float = 10.0, *, clock: Callable[[], float] = time.monotonic) -> None:
+        self.duration_sec = max(1.0, float(duration_sec))
+        self._clock = clock
+        self.payload: Optional[Dict[str, str]] = None
+        self._deadline: float = 0.0
+
+    @property
+    def active(self) -> bool:
+        return self.payload is not None
+
+    def arm(self, payload: Dict[str, str], now: Optional[float] = None) -> None:
+        cur = self._clock() if now is None else float(now)
+        self.payload = dict(payload)
+        self._deadline = cur + self.duration_sec
+
+    def clear(self) -> None:
+        self.payload = None
+        self._deadline = 0.0
+
+    def remaining(self, now: Optional[float] = None) -> float:
+        if self.payload is None:
+            return 0.0
+        cur = self._clock() if now is None else float(now)
+        return max(0.0, self._deadline - cur)
+
+    def progress(self, now: Optional[float] = None) -> float:
+        return max(0.0, min(1.0, self.remaining(now) / self.duration_sec))
+
+    def check_expired(self, now: Optional[float] = None) -> bool:
+        if self.payload is None:
+            return False
+        cur = self._clock() if now is None else float(now)
+        if cur >= self._deadline:
+            self.clear()
+            return True
+        return False
+
+
+def draw_confirm_banner(
+    img,
+    y: int,
+    title: str,
+    reason: str,
+    remaining_sec: float,
+    total_sec: float,
+    *,
+    risk: str = "confirm",
+    feedback: Optional[TouchFeedback] = None,
+) -> List[Rect]:
+    """绘制带倒计时进度条的高危/敏感确认横幅并返回按钮命中区域列表。"""
+    r_ok = Rect(SCREEN_WIDTH - 170, y + 6, 84, 30, "确认执行", "confirm_exec")
+    r_no = Rect(SCREEN_WIDTH - 80, y + 6, 58, 30, "取消", "confirm_cancel")
+    if img is None or not HAS_MAIX:
+        return [r_ok, r_no]
+    col = THEME["danger"] if risk == "blocked" else THEME["warn"]
+    box = Rect(10, y, SCREEN_WIDTH - 20, 48)
+    draw_rounded_rect(img, box.x, box.y, box.w, box.h, 10, fill=(28, 18, 16), border=col, border_thickness=2)
+    rem_i = max(0, int(math.ceil(remaining_sec)))
+    line = f"安全确认({rem_i}s)：{title} · {reason}"
+    clipped = wrap_text(line, max_cols=31.0, max_lines=1)
+    _draw_text(img, box.x + 12, box.y + 9, clipped[0] if clipped else line, col, scale=0.64)
+    ratio = (remaining_sec / max(0.1, total_sec)) if total_sec > 0 else 0.0
+    draw_progress_bar(img, box.x + 12, box.y + 34, box.w - 196, 6, ratio, track_rgb=(48, 30, 26), fill_rgb=col)
+    draw_button(
+        img,
+        r_ok,
+        accent=col,
+        variant="primary",
+        pressed=bool(feedback and feedback.is_pressed(r_ok.action)),
+        scale=0.64,
+    )
+    draw_button(
+        img,
+        r_no,
+        accent=THEME["muted"],
+        variant="ghost",
+        pressed=bool(feedback and feedback.is_pressed(r_no.action)),
+        scale=0.64,
+    )
+    return [r_ok, r_no]

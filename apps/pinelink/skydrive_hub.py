@@ -170,6 +170,7 @@ class SkyDriveVault:
         self._disk_usage_fn = disk_usage_fn
         self._lock = threading.RLock()
         self._items: List[VaultItem] = self._load_index()
+        self._clips: List[Dict[str, Any]] = []
 
     def _load_index(self) -> List[VaultItem]:
         if not self._index_path.is_file():
@@ -402,6 +403,35 @@ class SkyDriveVault:
             pass
         return True
 
+    def add_clip(self, text: str, *, source: str = "phone") -> Dict[str, Any]:
+        """新增一条跨端 Quick Clip 文本（有界 20 条，单条上限 2048 字符）。"""
+        cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]+", "", str(text or "")).strip()
+        if not cleaned:
+            raise ValueError("剪贴板文本不能为空")
+        if len(cleaned) > 2048:
+            cleaned = cleaned[:2048]
+        item = {
+            "id": uuid.uuid4().hex[:8],
+            "text": cleaned,
+            "source": str(source or "phone")[:24],
+            "created_at": time.strftime("%H:%M:%S"),
+        }
+        with self._lock:
+            self._clips.insert(0, item)
+            if len(self._clips) > 20:
+                self._clips = self._clips[:20]
+        return item
+
+    def list_clips(self) -> List[Dict[str, Any]]:
+        with self._lock:
+            return list(self._clips)
+
+    def clear_clips(self) -> int:
+        with self._lock:
+            n = len(self._clips)
+            self._clips.clear()
+            return n
+
     def analyze_item_ai(self, item_id: str, map_client: Any = None) -> Optional[VaultItem]:
         """调用 MiniCPM-V-4.7（关思考）为云盘图片生成语义标签与中文摘要；无 Key 时本地归档。"""
         item = self.get_item(item_id)
@@ -603,6 +633,16 @@ SKYDRIVE_HTML = r"""<!doctype html>
       <button class="btn sm" id="refreshBtn">刷新</button>
     </div>
     <div class="grid" id="fileGrid" style="margin-top:12px"></div>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:14px;margin-bottom:8px;color:#e9d5ff">跨端剪贴板 · Quick Clip</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <input type="text" id="clipInput" placeholder="粘贴网址、取件码或备注，一键推到局域网各端…" style="flex:1;min-width:200px" />
+      <button class="btn primary" id="clipSendBtn">发送</button>
+      <button class="btn" id="clipClearBtn">清空</button>
+    </div>
+    <div id="clipList" style="display:flex;flex-direction:column;gap:6px"></div>
   </div>
 
   <div class="card">
@@ -841,8 +881,47 @@ SKYDRIVE_HTML = r"""<!doctype html>
     } catch (err) { showToast(err.message); }
   });
 
+  async function loadClips() {
+    try {
+      const data = await apiJson("/api/clips");
+      const list = $("clipList");
+      list.textContent = "";
+      (data.clips || []).forEach((c) => {
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;background:rgba(15,23,42,.65);border:1px solid #2b3852;border-radius:8px;padding:7px 10px;font-size:12px";
+        const span = document.createElement("span");
+        span.textContent = "[" + c.created_at + "] " + c.text;
+        span.style.cssText = "word-break:break-all;flex:1";
+        const btn = document.createElement("button");
+        btn.className = "btn sm";
+        btn.textContent = "复制";
+        btn.addEventListener("click", async () => {
+          try { await navigator.clipboard.writeText(c.text); showToast("已复制"); }
+          catch (_) { showToast("请手动选中文本复制"); }
+        });
+        row.appendChild(span); row.appendChild(btn); list.appendChild(row);
+      });
+    } catch (_) {}
+  }
+
+  $("clipSendBtn").addEventListener("click", async () => {
+    const txt = $("clipInput").value.trim();
+    if (!txt) { showToast("请输入内容"); return; }
+    try {
+      await apiJson("/api/clips", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: txt }) });
+      $("clipInput").value = "";
+      showToast("已写入跨端剪贴板");
+      loadClips();
+    } catch (err) { showToast(err.message); }
+  });
+  $("clipClearBtn").addEventListener("click", async () => {
+    try { await apiJson("/api/clips", { method: "DELETE" }); loadClips(); showToast("已清空剪贴板"); }
+    catch (err) { showToast(err.message); }
+  });
+
   refreshAll();
-  setInterval(loadStatus, 4000);
+  loadClips();
+  setInterval(() => { loadStatus(); loadClips(); }, 4000);
 })();
 </script>
 </body>
@@ -928,6 +1007,10 @@ def _make_web_handler(
                 self._send_json(200, {"ok": True, "items": items})
                 return
 
+            if path == "/api/clips":
+                self._send_json(200, {"ok": True, "clips": vault.list_clips()})
+                return
+
             if path.startswith("/api/download/"):
                 stored = unquote(path[len("/api/download/") :])
                 file_path = vault.resolve_download_path(stored)
@@ -956,6 +1039,10 @@ def _make_web_handler(
 
         def do_DELETE(self) -> None:  # noqa: N802
             path = urlparse(self.path).path
+            if path == "/api/clips":
+                removed = vault.clear_clips()
+                self._send_json(200, {"ok": True, "removed": removed})
+                return
             if path.startswith("/api/files/"):
                 item_id = unquote(path[len("/api/files/") :]).strip()
                 if vault.delete_item(item_id):
@@ -991,6 +1078,17 @@ def _make_web_handler(
                 self._send_json(err[0], {"ok": False, "error": err[1]})
                 return
             assert payload is not None
+
+            if path == "/api/clips":
+                txt = str(payload.get("text") or "").strip()
+                src = str(payload.get("source") or "phone").strip()
+                try:
+                    clip = vault.add_clip(txt, source=src)
+                except ValueError as exc:
+                    self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                self._send_json(200, {"ok": True, "clip": clip})
+                return
 
             if path == "/api/ai_tag":
                 item_id = str(payload.get("item_id") or "").strip()

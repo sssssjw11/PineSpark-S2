@@ -1,5 +1,7 @@
 # PineSpark-S2 · 大胆新物种探索与 Spike 决策白皮书
 
+> **🆕 2026 最新续篇**：**[05 · 新物种创意白皮书 2.0](05-next-gen-2026.md)**（榨干板载 `face_emotion 0.09ms` / `MixFormerV2 53ms` / `PP_OCR 48ms` / `YOLO11n-Seg 1.4ms` 离线算力；其中 **`PineMood` (#9)** 与 **`PineLockOn` (#10)** 已真机落地！）。
+
 > **策略声明**：严格遵循“**先规划 + 硬核 Spike 可证伪验证，再决定是否立项做正式参赛应用**”原则。  
 > 本文档所有数据均来自 [`artifacts/spikes/spike_report.json`](../../artifacts/spikes/spike_report.json) 的**真实本地合成压测 + 松果 CAM 真机 (`192.168.31.108`, MaixCAM2 aarch64, MaixPy 4.12.6) 只读探针实测**，零编造、零放宽门禁，且完全隔离未触碰任何旧工程与现有 4 个已验收主力应用。
 

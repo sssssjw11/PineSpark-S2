@@ -51,8 +51,10 @@ from pinecore.mijia_bridge import (  # noqa: E402
     MijiaScene,
 )
 from pinecore.qr_matrix import encode_qr_matrix  # noqa: E402
+from pinecore.telemetry import BoardTelemetry  # noqa: E402
 from pinecore.ui import (  # noqa: E402
     APP_ACCENTS,
+    ConfirmCountdown,
     FpsMeter,
     Rect,
     SCREEN_HEIGHT,
@@ -60,7 +62,9 @@ from pinecore.ui import (  # noqa: E402
     THEME,
     ToastBanner,
     TouchFeedback,
+    TouchGestureTracker,
     draw_button,
+    draw_confirm_banner,
     draw_pill,
     draw_progress_bar,
     draw_rounded_rect,
@@ -251,6 +255,9 @@ class PineHomeApp:
         self.feedback = TouchFeedback(0.18)
         self.toast = ToastBanner(2.6)
         self.fps_meter = FpsMeter()
+        self.telemetry = BoardTelemetry(interval_sec=2.0)
+        self.gesture = TouchGestureTracker(swipe_px=64.0, long_press_sec=0.65, debounce_sec=0.14)
+        self.confirm_cd = ConfirmCountdown(10.0)
         self.light = FillLight()
         self.side_key = SideKeyWatcher()
         self.shake = ShakeDetector(acc_delta_threshold_g=1.25, gyro_threshold_rad=6.5, min_peaks=2, cooldown_sec=1.8)
@@ -317,12 +324,13 @@ class PineHomeApp:
     def _apply_result(self, res: MijiaActionResult, *, kind: str, target_id: str, action: str = "toggle", name: str = "") -> None:
         if res.ok:
             self.pending_confirm = None
+            self.confirm_cd.clear()
             self._status = res.message
             self.toast.show(res.message, "ok")
             self._pulse_light_async(60.0, 0.07)
             return
         if res.needs_confirm or res.blocked:
-            self.pending_confirm = {
+            payload = {
                 "kind": kind,
                 "id": target_id,
                 "name": name or target_id,
@@ -330,6 +338,8 @@ class PineHomeApp:
                 "reason": res.message,
                 "risk": res.risk_level,
             }
+            self.pending_confirm = payload
+            self.confirm_cd.arm(payload)
             self._status = f"安全拦截：{res.message}"
             self.toast.show(res.message, "warn" if not res.blocked else "danger")
             return
@@ -396,7 +406,39 @@ class PineHomeApp:
     def _filtered_devices(self) -> List[MijiaDevice]:
         if self.selected_room == "全部":
             return list(self.bridge.devices)
+        if self.selected_room == "安防":
+            return [d for d in self.bridge.devices if d.risk_level != "safe"]
         return [d for d in self.bridge.devices if d.room_name == self.selected_room]
+
+    def _adjust_device(self, dev: MijiaDevice, delta: int) -> None:
+        if dev.category == "light":
+            res = self.bridge.control_device(dev.did, "delta_brightness", 15 * delta, source="touch")
+        elif dev.category == "ac":
+            res = self.bridge.control_device(dev.did, "delta_temp", float(delta), source="touch")
+        elif dev.category == "fan":
+            lvl = max(1, min(4, (dev.fan_level or 2) + delta))
+            res = self.bridge.control_device(dev.did, "set_fan_level", lvl, source="touch")
+        elif dev.category == "curtain":
+            res = self.bridge.control_device(dev.did, "curtain_open" if delta > 0 else "curtain_close", source="touch")
+        else:
+            return
+        self._apply_result(res, kind="device", target_id=dev.did, action="adjust", name=dev.name)
+
+    def _handle_swipe(self, kind: str) -> None:
+        if self.mode == HomeMode.ROOMS and len(self._filtered_devices()) > 4:
+            if kind == "swipe_left":
+                self.handle_action("page_next")
+            else:
+                self.handle_action("page_prev")
+            return
+        order = (HomeMode.POINT, HomeMode.ROOMS, HomeMode.SCENES, HomeMode.PAIR)
+        idx = order.index(self.mode)
+        nxt = order[(idx + (1 if kind == "swipe_left" else -1)) % len(order)]
+        self.mode = nxt
+        self.pending_confirm = None
+        self.confirm_cd.clear()
+        if nxt == HomeMode.PAIR and self.qr_view == "mijia":
+            self.ensure_mijia_qr(force=False)
 
     def handle_action(self, action: str, frame_bgr: Optional[np.ndarray] = None) -> None:
         self.feedback.trigger(action)
@@ -448,6 +490,7 @@ class PineHomeApp:
             return
         if action == "confirm_cancel":
             self.pending_confirm = None
+            self.confirm_cd.clear()
             self.toast.show("已取消高危操作", "info")
             return
         if action == "qr_toggle":
@@ -506,6 +549,18 @@ class PineHomeApp:
                 else:
                     return
                 self._apply_result(res, kind="device", target_id=dev.did, action="adjust", name=dev.name)
+            return
+        if action.startswith("dev_minus:"):
+            did = action[10:]
+            dev = self.bridge.get_device(did)
+            if dev:
+                self._adjust_device(dev, -1)
+            return
+        if action.startswith("dev_plus:"):
+            did = action[9:]
+            dev = self.bridge.get_device(did)
+            if dev:
+                self._adjust_device(dev, 1)
             return
         if action.startswith("dev_toggle:"):
             did = action[11:]
@@ -637,25 +692,27 @@ class PineHomeApp:
         pc = self.pending_confirm
         if not pc:
             return []
-        col = THEME["danger"] if pc.get("risk") == "blocked" else THEME["warn"]
-        box = Rect(12, y, SCREEN_WIDTH - 24, 44)
-        draw_rounded_rect(canvas, box.x, box.y, box.w, box.h, 10, fill=(28, 18, 16), border=col, border_thickness=2)
-        _safe_text(canvas, box.x + 12, box.y + 12, _first_line(f"安全确认：{pc['name']}（{pc['reason']}）", 28.0), col, scale=0.66)
-        r_ok = Rect(box.x2 - 156, box.y + 6, 82, 32, "确认执行", "confirm_exec")
-        r_no = Rect(box.x2 - 68, box.y + 6, 58, 32, "取消", "confirm_cancel")
-        draw_button(canvas, r_ok, accent=col, variant="primary", pressed=self.feedback.is_pressed(r_ok.action), scale=0.64)
-        draw_button(canvas, r_no, accent=THEME["muted"], variant="ghost", pressed=self.feedback.is_pressed(r_no.action), scale=0.64)
-        return [r_ok, r_no]
+        return draw_confirm_banner(
+            canvas,
+            y,
+            pc["name"],
+            pc["reason"],
+            self.confirm_cd.remaining(),
+            self.confirm_cd.duration_sec,
+            risk=pc.get("risk", "confirm"),
+            feedback=self.feedback,
+        )
 
     def _draw_rooms_view(self, canvas) -> List[Rect]:
         regions: List[Rect] = []
         canvas.draw_rect(0, 44, SCREEN_WIDTH, 376, color=make_color(THEME["bg"]), thickness=-1)
-        room_list = ["全部"] + self.bridge.rooms()[:4]
+        room_list = ["全部"] + self.bridge.rooms()[:3] + ["安防"]
         rx = 12
         for rm in room_list:
             rw = 74 if len(rm) <= 2 else 88
             rect = Rect(rx, 54, rw, 28, rm, f"room:{rm}")
             active = (rm == self.selected_room)
+            pill_col = THEME["warn"] if rm == "安防" else HOME_ACCENT
             draw_pill(
                 canvas,
                 rect.x,
@@ -663,9 +720,9 @@ class PineHomeApp:
                 rect.w,
                 rect.h,
                 rm,
-                fill=HOME_ACCENT if active else THEME["surface"],
-                border=HOME_ACCENT if active else THEME["border"],
-                fg=(9, 13, 19) if active else THEME["text"],
+                fill=pill_col if active else THEME["surface"],
+                border=pill_col if active else THEME["border"],
+                fg=(9, 13, 19) if active else (THEME["warn"] if rm == "安防" else THEME["text"]),
                 scale=0.68,
             )
             regions.append(rect)
@@ -703,7 +760,16 @@ class PineHomeApp:
             )
             metric_txt, ratio = _device_metric_text(dev)
             _safe_text(canvas, card.x + 14, card.y + 48, f"{dev.room_name} · {metric_txt}", THEME["muted"], scale=0.66)
-            draw_progress_bar(canvas, card.x + 14, card.y + 78, 178, 10, ratio, fill_rgb=acc)
+            can_adjust = dev.risk_level == "safe" and dev.category in ("light", "ac", "fan", "curtain")
+            if can_adjust:
+                draw_progress_bar(canvas, card.x + 14, card.y + 74, 178, 8, ratio, fill_rgb=acc)
+                rm_btn = Rect(card.x + 14, card.y + 88, 44, 26, "-", f"dev_minus:{dev.did}")
+                rp_btn = Rect(card.x + 64, card.y + 88, 44, 26, "+", f"dev_plus:{dev.did}")
+                draw_button(canvas, rm_btn, accent=HOME_ACCENT, variant="ghost", pressed=self.feedback.is_pressed(rm_btn.action), scale=0.72)
+                draw_button(canvas, rp_btn, accent=HOME_ACCENT, variant="ghost", pressed=self.feedback.is_pressed(rp_btn.action), scale=0.72)
+                regions.extend([rm_btn, rp_btn])
+            else:
+                draw_progress_bar(canvas, card.x + 14, card.y + 82, 178, 10, ratio, fill_rgb=acc)
             btn_lbl = "开锁确认" if dev.risk_level == "blocked" else ("关闭" if dev.power_on else "开启")
             btn_r = Rect(card.x2 - 92, card.y + 72, 78, 36, btn_lbl, f"dev_toggle:{dev.did}")
             btn_var = "danger_outline" if dev.risk_level == "blocked" else ("primary" if not dev.power_on else "active")
@@ -866,6 +932,7 @@ class PineHomeApp:
                 },
             ],
             fn_hint="[Fn]指物",
+            telemetry=self.telemetry.temp_badge(),
             fps=fps,
         )
 
@@ -961,13 +1028,20 @@ class PineHomeApp:
                         except Exception:
                             pass
 
+                    if self.confirm_cd.check_expired(now):
+                        self.pending_confirm = None
+                        self.toast.show("确认超时，已自动取消", "info")
+
                     buttons = build_bottom_buttons(self.mode)
                     px, py, pressed = ts.read()
-                    if pressed and (now - last_touch_ts) > 0.22:
-                        last_touch_ts = now
-                        hit = hit_test(self._touch_regions + buttons, px, py)
-                        if hit is not None and hit.action:
-                            self.handle_action(hit.action, frame_bgr=frame_bgr)
+                    ev = self.gesture.update(px, py, bool(pressed), now=now)
+                    if ev is not None:
+                        if ev.kind in ("swipe_left", "swipe_right"):
+                            self._handle_swipe(ev.kind)
+                        elif ev.kind == "tap":
+                            hit = hit_test(self._touch_regions + buttons, ev.x, ev.y)
+                            if hit is not None and hit.action:
+                                self.handle_action(hit.action, frame_bgr=frame_bgr)
 
                     canvas = image.Image(SCREEN_WIDTH, SCREEN_HEIGHT, image.Format.FMT_RGB888)
                     fps = self.fps_meter.tick(now)

@@ -15,6 +15,7 @@ import gzip
 import hashlib
 import json
 import os
+import re
 import secrets
 import ssl
 import threading
@@ -751,6 +752,110 @@ def build_demo_home() -> Tuple[List[MijiaDevice], List[MijiaScene]]:
 
 
 # ---------------------------------------------------------------------------
+# 零依赖中文自然语言控全屋指令解析器
+# ---------------------------------------------------------------------------
+
+
+def parse_natural_command(
+    text: str,
+    devices: Sequence[MijiaDevice],
+    scenes: Sequence[MijiaScene],
+) -> Optional[Dict[str, Any]]:
+    """将中文短句解析为单个设备或场景控制意图（不执行，由调用方过安全护栏）。"""
+    raw = str(text or "").strip()
+    if not raw:
+        return None
+    low = raw.lower()
+
+    # 1. 优先精准匹配场景名或常见场景词
+    for sc in scenes:
+        if sc.name and sc.name in raw:
+            return {"kind": "scene", "scene_id": sc.scene_id, "name": sc.name}
+    scene_hints = (
+        (("观影", "影院", "电影模式"), ("观影", "影院")),
+        (("回家", "我回来了"), ("回家",)),
+        (("晚安", "睡觉", "熄灯"), ("晚安", "关灯")),
+        (("离家", "出门", "全关"), ("离家", "全关")),
+    )
+    for triggers, targets in scene_hints:
+        if any(t in raw for t in triggers):
+            sc = next((s for s in scenes if any(k in s.name for k in targets)), None)
+            if sc is not None:
+                return {"kind": "scene", "scene_id": sc.scene_id, "name": sc.name}
+
+    # 2. 按房间 + 设备名/品类关键词打分选择最匹配设备
+    cat_keywords: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
+        ("lock", ("门锁", "智能锁", "指纹锁", "开锁", "锁", "lock")),
+        ("outlet", ("插座", "排插", "插线板", "plug", "outlet")),
+        ("curtain", ("窗帘", "纱帘", "curtain")),
+        ("ac", ("空调", "冷气", "暖气", "ac")),
+        ("fan", ("风扇", "循环扇", "fan")),
+        ("light", ("吸顶灯", "台灯", "吊灯", "灯带", "灯光", "灯", "lamp", "light")),
+        ("heater", ("热水器", "取暖器", "暖风机", "heater")),
+    )
+    want_cat = ""
+    for cat, kws in cat_keywords:
+        if any(k in low for k in kws):
+            want_cat = cat
+            break
+
+    best_dev: Optional[MijiaDevice] = None
+    best_score = 0
+    for dev in devices:
+        score = 0
+        if dev.name and dev.name in raw:
+            score += 10
+        if dev.room_name and dev.room_name in raw:
+            score += 4
+        if want_cat and dev.category == want_cat:
+            score += 5
+        if score > best_score:
+            best_score = score
+            best_dev = dev
+    if best_dev is None or best_score < 4:
+        return None
+
+    # 3. 提取参数与动作
+    if best_dev.category == "curtain":
+        if any(k in raw for k in ("关", "合", "拉上", "闭合")):
+            return {"kind": "device", "did": best_dev.did, "action": "curtain_close", "value": None}
+        if any(k in raw for k in ("开", "拉开", "打开")):
+            return {"kind": "device", "did": best_dev.did, "action": "curtain_open", "value": None}
+
+    if best_dev.category == "light":
+        m_pct = re.search(r"(\d{1,3})\s*(?:%|％|亮度)", raw)
+        m_bri = re.search(r"亮度(?:调到|设为|到)?\s*(\d{1,3})", raw)
+        if m_pct or m_bri:
+            val = int((m_pct or m_bri).group(1))
+            return {"kind": "device", "did": best_dev.did, "action": "set_brightness", "value": max(1, min(100, val))}
+        if "调亮" in raw or "亮一点" in raw or "亮些" in raw:
+            return {"kind": "device", "did": best_dev.did, "action": "delta_brightness", "value": 20}
+        if "调暗" in raw or "暗一点" in raw or "暗些" in raw:
+            return {"kind": "device", "did": best_dev.did, "action": "delta_brightness", "value": -20}
+
+    if best_dev.category == "ac":
+        m_tmp = re.search(r"(\d{2}(?:\.\d)?)\s*(?:度|°|c)", low)
+        if m_tmp:
+            val = float(m_tmp.group(1))
+            return {"kind": "device", "did": best_dev.did, "action": "set_temp", "value": max(16.0, min(30.0, val))}
+        if any(k in raw for k in ("降温", "低一点", "冷一点")):
+            return {"kind": "device", "did": best_dev.did, "action": "delta_temp", "value": -1.0}
+        if any(k in raw for k in ("升温", "高一点", "暖一点")):
+            return {"kind": "device", "did": best_dev.did, "action": "delta_temp", "value": 1.0}
+
+    if best_dev.category == "fan":
+        m_lv = re.search(r"([1-4])\s*档", raw)
+        if m_lv:
+            return {"kind": "device", "did": best_dev.did, "action": "set_fan_level", "value": int(m_lv.group(1))}
+
+    if any(k in raw for k in ("关闭", "关掉", "关上", "关")):
+        return {"kind": "device", "did": best_dev.did, "action": "power_off", "value": None}
+    if any(k in raw for k in ("打开", "开启", "开锁", "解锁", "开")):
+        return {"kind": "device", "did": best_dev.did, "action": "power_on", "value": None}
+    return {"kind": "device", "did": best_dev.did, "action": "toggle", "value": None}
+
+
+# ---------------------------------------------------------------------------
 # 统一米家业务门面
 # ---------------------------------------------------------------------------
 
@@ -1082,7 +1187,7 @@ class MijiaBridge:
 
     # ---------------- 家庭 / 设备 / 场景同步 ----------------
 
-    def sync_home(self, *, fetch_specs: bool = False) -> Tuple[List[MijiaDevice], List[MijiaScene]]:
+    def sync_home(self, *, fetch_specs: bool = False, fetch_states: bool = True) -> Tuple[List[MijiaDevice], List[MijiaScene]]:
         """在线态拉取真实米家家庭、房间、设备与手动场景；演示态直接返回内置数据。"""
         if not self.is_live:
             return (list(self.devices), list(self.scenes))
@@ -1173,8 +1278,137 @@ class MijiaBridge:
             if scenes and not any(s.scene_id == self.shake_scene_id for s in scenes):
                 safe_first = next((s.scene_id for s in scenes if s.risk_level == "safe"), "")
                 self.shake_scene_id = safe_first
-        self._append_audit("sync_home", f"已同步 {len(devices)} 台设备、{len(scenes)} 个场景", True)
+        updated_states = 0
+        if fetch_states and devices:
+            try:
+                updated_states = self.sync_device_states()
+            except Exception:
+                updated_states = 0
+        self._append_audit(
+            "sync_home",
+            f"已同步 {len(devices)} 台设备、{len(scenes)} 个场景（回读 {updated_states} 项状态）",
+            True,
+        )
         return (list(devices), list(scenes))
+
+    def sync_device_states(self, *, batch_size: int = 15) -> int:
+        """在线态分批调用 `/miotspec/prop/get` 批量回读真实设备属性状态（跳过高危 `blocked`）。"""
+        if not self.is_live:
+            return 0
+        queries: List[Dict[str, Any]] = []
+        reverse_idx: Dict[Tuple[str, int, int], Tuple[MijiaDevice, str]] = {}
+        with self._lock:
+            for dev in self.devices:
+                if not dev.online or dev.risk_level == "blocked":
+                    continue
+                for prop_key in ("power", "brightness", "temperature", "fan_level", "curtain"):
+                    pair = dev.siid_map.get(prop_key) or DEFAULT_SIID_MAP.get(dev.category, {}).get(prop_key)
+                    if pair is None:
+                        continue
+                    siid, piid = int(pair[0]), int(pair[1])
+                    queries.append({"did": dev.did, "siid": siid, "piid": piid})
+                    reverse_idx[(dev.did, siid, piid)] = (dev, prop_key)
+        if not queries:
+            return 0
+
+        updated = 0
+        step = max(1, int(batch_size))
+        for i in range(0, len(queries), step):
+            chunk = queries[i : i + step]
+            resp = self.api_post("/miotspec/prop/get", {"params": chunk})
+            results = resp.get("result") if isinstance(resp, dict) else None
+            if not isinstance(results, list):
+                continue
+            with self._lock:
+                for row in results:
+                    if not isinstance(row, Mapping) or int(row.get("code", -1)) != 0:
+                        continue
+                    val = row.get("value")
+                    if val is None:
+                        continue
+                    key = (str(row.get("did") or ""), int(row.get("siid", -1)), int(row.get("piid", -1)))
+                    target = reverse_idx.get(key)
+                    if target is None:
+                        continue
+                    dev, prop_key = target
+                    try:
+                        # 只读回读严格按属性本身更新，绝不让 brightness/temperature 回读覆盖真实 power_on 状态
+                        if prop_key == "power":
+                            dev.power_on = bool(val)
+                        elif prop_key == "brightness":
+                            dev.brightness = int(val)
+                        elif prop_key == "temperature":
+                            dev.temperature = float(val)
+                        elif prop_key == "fan_level":
+                            dev.fan_level = int(val)
+                        elif prop_key == "curtain":
+                            dev.curtain_open = bool(int(val) != 0)
+                        updated += 1
+                    except (TypeError, ValueError):
+                        continue
+        if updated > 0:
+            self._append_audit("prop_get", f"已回读 {updated} 项真实设备状态", True)
+        return updated
+
+    def execute_natural_command(
+        self,
+        text: str,
+        *,
+        confirmed: bool = False,
+        source: str = "web",
+    ) -> MijiaActionResult:
+        """零依赖中文自然语言控全屋（100% 强制经过 `MijiaSafetyGuard` 安全护栏）。"""
+        with self._lock:
+            parsed = parse_natural_command(text, self.devices, self.scenes)
+        if parsed is None:
+            return MijiaActionResult(False, f"未听懂指令：{text}（试试：客厅灯 40% / 影院观影 / 空调 24度）", mode=self.mode)
+        if parsed["kind"] == "scene":
+            return self.run_scene(str(parsed["scene_id"]), confirmed=confirmed, source=source)
+        return self.control_device(
+            str(parsed["did"]),
+            str(parsed["action"]),
+            parsed.get("value"),
+            confirmed=confirmed,
+            source=source,
+        )
+
+    def apply_mood_preset(self, mood_key: str, *, source: str = "pinemood") -> MijiaActionResult:
+        """氛围与哨兵联动预设（严格仅操作 `risk_level == 'safe'` 的灯/窗帘/风扇，绝不触碰门锁/插座）。"""
+        key = (mood_key or "").strip().lower()
+        presets: Dict[str, Tuple[str, Optional[int], Optional[bool], bool]] = {
+            # mood_key -> (中文标签, 安全灯亮度|None=关灯, 窗帘是否拉开|None=不动, 安全灯是否开启)
+            "relax": ("舒缓减压", 45, False, True),
+            "party": ("活力派对", 90, True, True),
+            "focus": ("专注护眼", 75, None, True),
+            "sleep": ("静谧助眠", None, False, False),
+            "alert": ("哨兵警示", 100, True, True),
+        }
+        if key not in presets:
+            return MijiaActionResult(False, f"未知氛围预设: {mood_key}", blocked=True, mode=self.mode)
+        label, target_bri, target_curtain, light_on = presets[key]
+        touched: List[str] = []
+        with self._lock:
+            safe_devs = [d for d in self.devices if d.risk_level == "safe"]
+        for dev in safe_devs:
+            if dev.category == "light":
+                if light_on and target_bri is not None:
+                    res = self.control_device(dev.did, "set_brightness", target_bri, source=source)
+                else:
+                    res = self.control_device(dev.did, "power_off", source=source)
+                if res.ok:
+                    touched.append(dev.name)
+            elif dev.category == "curtain" and target_curtain is not None:
+                res = self.control_device(
+                    dev.did,
+                    "curtain_open" if target_curtain else "curtain_close",
+                    source=source,
+                )
+                if res.ok:
+                    touched.append(dev.name)
+        tag = "" if self.is_live else "（演示）"
+        summary = f"氛围「{label}」已联动 {len(touched)} 台安全设备{tag}"
+        self._append_audit("mood_preset", summary, True)
+        return MijiaActionResult(True, summary, mode=self.mode)
 
     # ---------------- 查询与安全控制 ----------------
 

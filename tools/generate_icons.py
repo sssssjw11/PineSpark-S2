@@ -429,6 +429,74 @@ def generate_pinehome_icon(out_path: Path) -> None:
     _save_icon(c, out_path)
 
 
+def generate_pinemood_icon(out_path: Path) -> None:
+    """PineMood：情绪玫瑰粉深石墨底板 + 柔和双层氛围光环 + 极简微笑弧线与双星眼点。"""
+    c = _make_base_icon((244, 114, 182), (129, 140, 248))
+    fg = np.zeros_like(c)
+
+    pink = _rgb_to_bgr((244, 114, 182)) + (255,)
+    pink_hi = _rgb_to_bgr((251, 207, 232)) + (255,)
+    indigo = _rgb_to_bgr((129, 140, 248)) + (255,)
+    slate_dark = _rgb_to_bgr((22, 16, 28)) + (255,)
+
+    # 外围氛围光环弧
+    cv2.ellipse(fg, (256, 256), (168, 168), 0, 205, 335, indigo, 12, cv2.LINE_AA)
+    cv2.ellipse(fg, (256, 256), (144, 144), 0, 30, 150, pink, 10, cv2.LINE_AA)
+
+    # 主表情圆盘
+    cv2.circle(fg, (256, 260), 116, slate_dark, -1, cv2.LINE_AA)
+    cv2.circle(fg, (256, 260), 116, pink, 14, cv2.LINE_AA)
+
+    # 灵动双眼 + 治愈微笑弧
+    cv2.circle(fg, (214, 234), 16, pink_hi, -1, cv2.LINE_AA)
+    cv2.circle(fg, (298, 234), 16, pink_hi, -1, cv2.LINE_AA)
+    cv2.ellipse(fg, (256, 268), (58, 44), 0, 22, 158, pink_hi, 14, cv2.LINE_AA)
+
+    # 顶部情绪光芒小星点
+    cv2.circle(fg, (346, 154), 12, indigo, -1, cv2.LINE_AA)
+    cv2.circle(fg, (164, 162), 9, pink_hi, -1, cv2.LINE_AA)
+
+    _blend_layer(c, fg[:, :, :3], fg[:, :, 3].astype(np.float32) / 255.0)
+    _save_icon(c, out_path)
+
+
+def generate_pinelockon_icon(out_path: Path) -> None:
+    """PineLockOn：激光哨兵黄深石墨底板 + 光学四角锁定框 + 十字瞄准线 + 中心菱形目标核。"""
+    c = _make_base_icon((234, 179, 8), (239, 68, 68))
+    fg = np.zeros_like(c)
+
+    gold = _rgb_to_bgr((234, 179, 8)) + (255,)
+    gold_hi = _rgb_to_bgr((254, 240, 138)) + (255,)
+    red = _rgb_to_bgr((239, 68, 68)) + (255,)
+    slate_dark = _rgb_to_bgr((20, 18, 12)) + (255,)
+
+    # 四角精密光学锁定框
+    x1, y1, x2, y2, ln = 122, 122, 390, 390, 74
+    for px, py, dx, dy in (
+        (x1, y1, ln, ln),
+        (x2, y1, -ln, ln),
+        (x1, y2, ln, -ln),
+        (x2, y2, -ln, -ln),
+    ):
+        cv2.line(fg, (px, py), (px + dx, py), gold, 18, cv2.LINE_AA)
+        cv2.line(fg, (px, py), (px, py + dy), gold, 18, cv2.LINE_AA)
+
+    # 中央雷达环与四向瞄准短线
+    cv2.circle(fg, (256, 256), 88, slate_dark, -1, cv2.LINE_AA)
+    cv2.circle(fg, (256, 256), 88, gold_hi, 10, cv2.LINE_AA)
+    for lx1, ly1, lx2, ly2 in ((256, 134, 256, 186), (256, 326, 256, 378), (134, 256, 186, 256), (326, 256, 378, 256)):
+        cv2.line(fg, (lx1, ly1), (lx2, ly2), gold, 11, cv2.LINE_AA)
+
+    # 中心警戒红核与高光
+    diamond = np.array([[256, 212], [300, 256], [256, 300], [212, 256]], dtype=np.int32)
+    cv2.fillConvexPoly(fg, diamond, red, cv2.LINE_AA)
+    cv2.polylines(fg, [diamond], True, gold_hi, 7, cv2.LINE_AA)
+    cv2.circle(fg, (256, 256), 14, gold_hi, -1, cv2.LINE_AA)
+
+    _blend_layer(c, fg[:, :, :3], fg[:, :, 3].astype(np.float32) / 255.0)
+    _save_icon(c, out_path)
+
+
 def generate_all(root: Path = PROJECT_ROOT) -> None:
     apps_dir = root / "apps"
     generate_pinedeck_icon(apps_dir / "pinedeck" / "icon.png")
@@ -438,8 +506,10 @@ def generate_all(root: Path = PROJECT_ROOT) -> None:
     generate_pinelink_icon(apps_dir / "pinelink" / "icon.png")
     generate_pinedive_icon(apps_dir / "pinedive" / "icon.png")
     generate_pinehome_icon(apps_dir / "pinehome" / "icon.png")
+    generate_pinemood_icon(apps_dir / "pinemood" / "icon.png")
+    generate_pinelockon_icon(apps_dir / "pinelockon" / "icon.png")
 
 
 if __name__ == "__main__":
     generate_all()
-    print("Generated 7 PineSpark-S2 icons (128x128 RGBA PNG, 4x supersampled).")
+    print("Generated 9 PineSpark-S2 icons (128x128 RGBA PNG, 4x supersampled).")

@@ -36,7 +36,12 @@ MODEL_PATHS: Dict[str, str] = {
     "yolo_world_1": "/root/models/yolo-world_1_class.mud",
     "hand_landmarks": "/root/models/hand_landmarks.mud",
     "face_landmarks": "/root/models/face_landmarks.mud",
+    "face_emotion": "/root/models/face_emotion.mud",
+    "yolov8n_face": "/root/models/yolov8n_face.mud",
+    "mixformer_v2": "/root/models/mixformer_v2.mud",
+    "yolo11n_seg": "/root/models/yolo11n_seg.mud",
     "pp_ocr": "/root/models/pp_ocr.mud",
+    "pp_ocr_320": "/root/models/pp_ocr_320x224.mud",
 }
 
 # 已通过真机 GET https://api.modelbest.cn/v1/models 实测核实的模型 ID
