@@ -52,6 +52,7 @@ APP_ACCENTS: Dict[str, RgbColor] = {
     "pinehome": (0, 196, 167),     # 米家青绿
     "pinemood": (244, 114, 182),   # 情绪玫瑰粉
     "pinelockon": (234, 179, 8),   # 激光哨兵黄
+    "pinebubble": (232, 121, 249), # 潮玩泡泡霓虹紫粉
 }
 
 BUTTON_VARIANTS = ("primary", "secondary", "ghost", "danger_outline", "active")

@@ -124,6 +124,7 @@ HOME_HTML = r"""<!doctype html>
       <button class="btn" id="jumpSkyBtn" title="随身 SkyDrive">SkyDrive :8785</button>
       <button class="btn" id="jumpDiveBtn" title="PineDive 引导">Dive :8786</button>
       <button class="btn" id="jumpLockBtn" title="PineLockOn 哨兵">LockOn :8788</button>
+      <button class="btn" id="jumpBubbleBtn" title="PineBubble 泡泡工坊">泡泡 :8789</button>
       <button class="btn" id="jumpLensBtn" title="PineLens 场记">场记 :8783</button>
       <span class="sub" id="userLabel">未绑定账号</span>
       <button class="btn" id="syncBtn">同步设备</button>
@@ -417,6 +418,7 @@ HOME_HTML = r"""<!doctype html>
   document.getElementById("jumpSkyBtn").addEventListener("click", function () { jumpPort(8785); });
   document.getElementById("jumpDiveBtn").addEventListener("click", function () { jumpPort(8786); });
   document.getElementById("jumpLockBtn").addEventListener("click", function () { jumpPort(8788); });
+  document.getElementById("jumpBubbleBtn").addEventListener("click", function () { jumpPort(8789); });
   document.getElementById("jumpLensBtn").addEventListener("click", function () { jumpPort(8783); });
 
   function runNatural(text, confirmed) {

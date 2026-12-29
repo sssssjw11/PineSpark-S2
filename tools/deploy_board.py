@@ -23,7 +23,7 @@ from typing import Dict, List, Optional, Set, Tuple
 APP_ID_RE = re.compile(r"^[a-z][a-z0-9_-]{1,47}$")
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-KNOWN_APPS = ("pinedeck", "pinesight", "pinelens", "pinesketch", "pinelink", "pinedive", "divelive", "pinehome", "pinemood", "pinelockon")
+KNOWN_APPS = ("pinedeck", "pinesight", "pinelens", "pinesketch", "pinelink", "pinedive", "divelive", "pinehome", "pinemood", "pinelockon", "pinebubble")
 RESERVED_APP_IDS = frozenset(
     {
         "launcher",

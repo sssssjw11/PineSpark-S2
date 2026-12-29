@@ -497,6 +497,40 @@ def generate_pinelockon_icon(out_path: Path) -> None:
     _save_icon(c, out_path)
 
 
+def generate_pinebubble_icon(out_path: Path) -> None:
+    """PineBubble：霓虹泡泡紫粉深石墨底板 + 立体发光玻璃泡泡圆环 + 镜面弯月高光 + 四角星芒。"""
+    c = _make_base_icon((232, 121, 249), (56, 189, 248))
+    fg = np.zeros_like(c)
+
+    magenta = _rgb_to_bgr((232, 121, 249)) + (255,)
+    pink_hi = _rgb_to_bgr((245, 208, 254)) + (255,)
+    cyan = _rgb_to_bgr((56, 189, 248)) + (255,)
+    slate_dark = _rgb_to_bgr((20, 14, 28)) + (255,)
+
+    # 主圆形玻璃泡泡体 + 霓虹双色外环
+    cv2.circle(fg, (256, 256), 146, slate_dark, -1, cv2.LINE_AA)
+    cv2.ellipse(fg, (256, 256), (146, 146), 0, 180, 360, magenta, 16, cv2.LINE_AA)
+    cv2.ellipse(fg, (256, 256), (146, 146), 0, 0, 180, cyan, 16, cv2.LINE_AA)
+    cv2.circle(fg, (256, 256), 116, _rgb_to_bgr((44, 28, 62)) + (255,), 4, cv2.LINE_AA)
+
+    # 左上玻璃高光弯月与小光斑
+    cv2.ellipse(fg, (256, 256), (110, 110), 0, 208, 258, pink_hi, 14, cv2.LINE_AA)
+    cv2.circle(fg, (194, 178), 11, pink_hi, -1, cv2.LINE_AA)
+
+    # 中央萌趣电子表情 + 闪烁星芒（代表潮玩桌宠 + 24合一百变副屏）
+    cv2.circle(fg, (214, 244), 16, pink_hi, -1, cv2.LINE_AA)
+    cv2.circle(fg, (298, 244), 16, cyan, -1, cv2.LINE_AA)
+    cv2.ellipse(fg, (256, 266), (44, 30), 0, 18, 162, pink_hi, 12, cv2.LINE_AA)
+
+    # 右上悬浮小气泡
+    cv2.circle(fg, (366, 148), 32, slate_dark, -1, cv2.LINE_AA)
+    cv2.circle(fg, (366, 148), 32, magenta, 10, cv2.LINE_AA)
+    cv2.circle(fg, (356, 138), 7, pink_hi, -1, cv2.LINE_AA)
+
+    _blend_layer(c, fg[:, :, :3], fg[:, :, 3].astype(np.float32) / 255.0)
+    _save_icon(c, out_path)
+
+
 def generate_all(root: Path = PROJECT_ROOT) -> None:
     apps_dir = root / "apps"
     generate_pinedeck_icon(apps_dir / "pinedeck" / "icon.png")
@@ -508,8 +542,9 @@ def generate_all(root: Path = PROJECT_ROOT) -> None:
     generate_pinehome_icon(apps_dir / "pinehome" / "icon.png")
     generate_pinemood_icon(apps_dir / "pinemood" / "icon.png")
     generate_pinelockon_icon(apps_dir / "pinelockon" / "icon.png")
+    generate_pinebubble_icon(apps_dir / "pinebubble" / "icon.png")
 
 
 if __name__ == "__main__":
     generate_all()
-    print("Generated 9 PineSpark-S2 icons (128x128 RGBA PNG, 4x supersampled).")
+    print("Generated 10 PineSpark-S2 icons (128x128 RGBA PNG, 4x supersampled).")

@@ -73,6 +73,7 @@ LOCKON_HTML = r"""<!doctype html>
     <div class="brand"><span class="dot" id="stateDot"></span><span>PineLockOn · 任意物体哨兵台</span></div>
     <div class="row" style="margin-top:0">
       <button class="btn" id="jHome">米家 :8787</button>
+      <button class="btn" id="jBubble">泡泡 :8789</button>
       <button class="btn" id="jSky">SkyDrive :8785</button>
       <button class="btn" id="jDive">Dive :8786</button>
       <button class="btn acc" id="ackBtn">静音复位</button>
@@ -128,6 +129,7 @@ LOCKON_HTML = r"""<!doctype html>
     window.open(proto + "//" + host + ":" + port, "_blank", "noopener");
   }
   document.getElementById("jHome").addEventListener("click", function () { jump(8787); });
+  document.getElementById("jBubble").addEventListener("click", function () { jump(8789); });
   document.getElementById("jSky").addEventListener("click", function () { jump(8785); });
   document.getElementById("jDive").addEventListener("click", function () { jump(8786); });
 
