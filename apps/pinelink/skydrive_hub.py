@@ -28,6 +28,13 @@ from pathlib import Path
 from typing import Any, BinaryIO, Callable, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, unquote, urlparse
 
+from pinecore.web_theme import (
+    MATRIX_NAV_JS,
+    build_base_css,
+    build_footer_html,
+    build_header_html,
+)
+
 if __package__:
     from .safety_guard import SafetyGuard
     from .voice_planner import plan_offline
@@ -516,155 +523,152 @@ def _parse_single_multipart_file(stream: BinaryIO, content_type: str, content_le
     raise ValueError("未找到上传文件字段")
 
 
-# 零外网 CDN、纯 DOM textContent 防 XSS 的暗色玻璃拟态手机端控制台 HTML
-SKYDRIVE_HTML = r"""<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
-<title>PineLink · 50GB 随身 AI SkyDrive</title>
-<style>
-  :root {
-    --bg: #090c12;
-    --card: #121824;
-    --card-hi: #1a2334;
-    --border: #263248;
-    --accent: #a78bfa;
-    --accent-dim: rgba(167,139,250,.18);
-    --ok: #34d399;
-    --warn: #f59e0b;
-    --danger: #ef4444;
-    --text: #eef2ff;
-    --muted: #8fa0bd;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: radial-gradient(circle at 12% 8%, rgba(167,139,250,.14), transparent 36%), var(--bg); color: var(--text); min-height: 100vh; padding: 14px; }
-  .wrap { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
-  .card { background: rgba(18,24,36,.92); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; }
-  .hero { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
-  .brand { display: flex; align-items: center; gap: 10px; }
-  .bar-mark { width: 5px; height: 28px; border-radius: 3px; background: var(--accent); }
-  h1 { font-size: 19px; letter-spacing: .3px; }
-  .sub { font-size: 12px; color: var(--muted); }
-  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 99px; font-size: 12px; background: var(--card-hi); border: 1px solid var(--border); color: var(--text); }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
-  .dot.warn { background: var(--warn); }
-  .quota-row { margin-top: 12px; display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
-  .track { margin-top: 6px; height: 8px; border-radius: 99px; background: #0d1320; overflow: hidden; border: 1px solid var(--border); }
-  .fill { height: 100%; width: 15%; background: linear-gradient(90deg, #7c3aed, #a78bfa, #38bdf8); transition: width .3s; }
-  .actions { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: stretch; }
-  .drop { border: 1.5px dashed rgba(167,139,250,.55); border-radius: 14px; padding: 14px; text-align: center; background: var(--accent-dim); cursor: pointer; font-size: 13px; color: var(--text); }
-  .drop:hover { border-color: var(--accent); }
-  .btn { border: 1px solid var(--border); background: var(--card-hi); color: var(--text); border-radius: 12px; padding: 10px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
-  .btn.primary { background: var(--accent); color: #0c0a18; border-color: #c4b5fd; }
-  .btn.danger { border-color: var(--danger); color: #fca5a5; background: rgba(239,68,68,.12); }
-  .btn.sm { padding: 5px 9px; font-size: 11px; border-radius: 8px; }
-  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  input[type=text], input[type=search] { background: #0c111b; border: 1px solid var(--border); border-radius: 10px; color: var(--text); padding: 8px 10px; font-size: 13px; outline: none; }
-  input[type=search] { flex: 1; min-width: 150px; }
-  .chip { padding: 6px 11px; border-radius: 99px; font-size: 12px; border: 1px solid var(--border); background: var(--card-hi); color: var(--muted); cursor: pointer; }
-  .chip.on { border-color: var(--accent); background: var(--accent-dim); color: var(--text); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; }
-  .item { background: #0e1420; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
-  .thumb { width: 100%; height: 118px; object-fit: cover; background: #141b2b; cursor: pointer; }
-  .doc-thumb { width: 100%; height: 118px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700; color: var(--accent); background: linear-gradient(135deg, #171e30, #0d121d); }
-  .meta { padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; flex: 1; }
-  .name { font-size: 12px; font-weight: 600; word-break: break-all; }
-  .sum { font-size: 11px; color: var(--muted); min-height: 15px; }
-  .tags { display: flex; flex-wrap: wrap; gap: 4px; }
-  .tag { font-size: 10px; padding: 2px 6px; border-radius: 6px; background: var(--accent-dim); color: #ddd6fe; }
-  .item-ops { display: flex; gap: 5px; margin-top: auto; padding-top: 4px; }
-  .toast { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); background: #1e2639; border: 1px solid var(--accent); color: var(--text); padding: 8px 16px; border-radius: 99px; font-size: 12px; display: none; z-index: 50; }
-  .lightbox { position: fixed; inset: 0; background: rgba(4,6,10,.9); display: none; align-items: center; justify-content: center; z-index: 60; padding: 18px; }
-  .lightbox img { max-width: 96vw; max-height: 88vh; border-radius: 12px; border: 1px solid var(--border); }
-  details summary { cursor: pointer; font-size: 13px; font-weight: 600; color: #ddd6fe; }
-  .adb-grid { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
-  .empty { text-align: center; color: var(--muted); padding: 26px 10px; font-size: 13px; }
-  @media (max-width: 600px) { .actions { grid-template-columns: 1fr; } .grid { grid-template-columns: repeat(2, 1fr); } }
-</style>
-</head>
-<body>
-<div class="toast" id="toast"></div>
-<div class="lightbox" id="lightbox"><img id="lbImg" alt="预览" /></div>
-<div class="wrap">
-  <div class="card">
-    <div class="hero">
-      <div class="brand">
-        <div class="bar-mark"></div>
-        <div>
-          <h1>PineLink · 随身 AI SkyDrive</h1>
-          <div class="sub">手机免装 App 直连松果 50GB 空间 · SHA-256 秒传去重 · 端云视觉打标签</div>
-        </div>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <span class="pill"><span class="dot" id="engDot"></span><span id="engText">加载中</span></span>
-        <span class="pill" id="countPill">0 项文件</span>
-      </div>
-    </div>
-    <div class="quota-row">
-      <span id="quotaLeft">可用空间读取中…</span>
-      <span id="quotaRight">云盘已存 0 MB</span>
-    </div>
-    <div class="track"><div class="fill" id="quotaFill"></div></div>
-  </div>
+_SKYDRIVE_EXTRA_CSS = r"""
+.sd-quota-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-secondary); }
+.sd-track { margin-top: 8px; height: 8px; border-radius: var(--r-pill); background: var(--bg-inset); overflow: hidden; border: 1px solid var(--hairline); }
+.sd-fill { height: 100%; width: 12%; background: var(--accent); border-radius: var(--r-pill); transition: width 0.28s ease; }
+.sd-actions { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: stretch; }
+.sd-drop {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  border: 1.5px dashed var(--hairline-hi);
+  border-radius: var(--r-inner);
+  padding: 18px 16px;
+  text-align: center;
+  background: var(--bg-inset);
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--ink-primary);
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.sd-drop:hover, .sd-drop.is-drag { border-color: var(--accent); background: var(--accent-soft); }
+.sd-drop:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; border-color: var(--accent); }
+.sd-file-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.sd-drop-hint { font-size: 12px; color: var(--ink-secondary); }
+.sd-side-ops { display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+.sd-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sd-search { flex: 1; min-width: 180px; }
+.sd-grid { margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.sd-item { background: var(--bg-elevated); border: 1px solid var(--hairline); border-radius: var(--r-inner); overflow: hidden; display: flex; flex-direction: column; }
+.sd-thumb { width: 100%; height: 122px; object-fit: cover; background: var(--bg-inset); cursor: pointer; display: block; }
+.sd-doc-thumb { width: 100%; height: 122px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; letter-spacing: 0.08em; color: var(--ink-secondary); background: var(--bg-inset); border-bottom: 1px solid var(--hairline); font-family: var(--font-mono); }
+.sd-meta { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.sd-name { font-size: 14px; font-weight: 600; color: var(--ink-primary); word-break: break-all; line-height: 1.4; }
+.sd-sum { font-size: 13px; color: var(--ink-secondary); line-height: 1.45; }
+.sd-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.sd-tag { font-size: 12px; padding: 2px 8px; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--ink-primary); border: 1px solid var(--accent-border); }
+.sd-ops { display: flex; gap: 6px; margin-top: auto; padding-top: 6px; }
+.sd-clip-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.sd-clip-input { flex: 1; min-width: 200px; }
+.sd-clip-list { display: flex; flex-direction: column; gap: 8px; }
+.sd-clip-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--bg-inset); border: 1px solid var(--hairline); border-radius: var(--r-control); padding: 9px 12px; font-size: 13px; }
+.sd-clip-text { word-break: break-all; flex: 1; color: var(--ink-primary); }
+.sd-adb-summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--ink-primary); list-style-position: inside; }
+.sd-adb-grid { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+.sd-adb-hint { margin-top: 10px; font-size: 12px; color: var(--ink-secondary); }
+.sd-lightbox { position: fixed; inset: 0; background: var(--bg-overlay); display: none; align-items: center; justify-content: center; z-index: 70; padding: 18px; }
+.sd-lightbox.is-open { display: flex; }
+.sd-lb-card { background: var(--bg-surface); border: 1px solid var(--hairline-hi); border-radius: var(--r-panel); padding: 12px; max-width: 92vw; max-height: 90vh; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--specular-top), var(--shadow-panel); }
+.sd-lb-card img { max-width: 86vw; max-height: 74vh; border-radius: var(--r-inner); display: block; }
+.sd-lb-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; color: var(--ink-secondary); }
+@media(max-width:640px) { .sd-actions { grid-template-columns: 1fr; } .sd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+"""
 
-  <div class="card">
-    <div class="actions">
-      <label class="drop" id="dropZone">
-        <input type="file" id="fileInput" multiple style="display:none" />
-        点击选择或拖入照片 / 视频 / 文档，自动流式直传松果 50GB 空间
-        <div class="sub" id="upHint" style="margin-top:4px">支持图片、MP4、PDF、Office、ZIP · 重复文件自动秒传</div>
+# 零外网 CDN、纯 DOM textContent 防 XSS 的精密暗黑随身云盘控制台
+SKYDRIVE_HTML = (
+    '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8" />'
+    '<meta name="viewport" content="width=device-width,initial-scale=1" />'
+    "<title>PineLink · 50GB 随身 AI SkyDrive</title>"
+    f"<style>{build_base_css('pinelink', _SKYDRIVE_EXTRA_CSS)}</style>"
+    "</head><body>"
+    '<div class="ps-toast" id="toast" role="status" aria-live="polite"></div>'
+    '<div class="sd-lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="云盘图片预览">'
+    '<div class="sd-lb-card"><img id="lbImg" alt="云盘原图预览" />'
+    '<div class="sd-lb-bar"><span id="lbCap">原图预览</span>'
+    '<button type="button" class="ps-btn ps-btn--sm" id="lbClose">关闭</button></div></div></div>'
+    '<div class="ps-wrap">'
+    + build_header_html(
+        "pinelink",
+        "PineLink · 随身 AI SkyDrive",
+        subtitle="免装 App 直连松果 50GB 空间，支持 SHA-256 秒传去重与视觉标签归档",
+        badge_id="engText",
+        badge_text="就绪",
+        dot_id="engDot",
+    )
+    + r"""
+  <section class="ps-panel" aria-label="存储配额">
+    <div class="sd-quota-row">
+      <span class="ps-mono" id="quotaLeft">可用空间读取中…</span>
+      <span class="ps-mono" id="countPill">0 项文件</span>
+      <span class="ps-mono" id="quotaRight">云盘已存 0 MB</span>
+    </div>
+    <div class="sd-track"><div class="sd-fill" id="quotaFill"></div></div>
+  </section>
+
+  <section class="ps-panel">
+    <h2 class="ps-sec-title"><span class="ps-sec-lead">流式上传与实拍入库</span></h2>
+    <div class="sd-actions">
+      <label class="sd-drop" id="dropZone">
+        <input class="sd-file-hidden" type="file" id="fileInput" multiple />
+        <span>点击选择或拖入照片、视频与文档，直传松果 50GB 空间</span>
+        <span class="sd-drop-hint" id="upHint">支持 JPG / PNG / MP4 / PDF / Office / ZIP，重复文件自动秒传</span>
       </label>
-      <div style="display:flex;flex-direction:column;gap:8px">
-        <button class="btn primary" id="snapBtn">松果拍一张</button>
-        <button class="btn danger" id="abortBtn">急停回桌面</button>
+      <div class="sd-side-ops">
+        <button type="button" class="ps-btn ps-btn--primary" id="snapBtn">松果拍一张</button>
+        <button type="button" class="ps-btn ps-btn--danger" id="abortBtn">急停回桌面</button>
       </div>
     </div>
-  </div>
+  </section>
 
-  <div class="card">
-    <div class="toolbar">
-      <input type="search" id="searchInput" placeholder="搜索文件名、AI 标签或摘要…" />
-      <button class="chip on" data-cat="all">全部</button>
-      <button class="chip" data-cat="photo">照片</button>
-      <button class="chip" data-cat="capture">松果实拍</button>
-      <button class="chip" data-cat="video">视频</button>
-      <button class="chip" data-cat="doc">文档</button>
-      <button class="btn sm" id="refreshBtn">刷新</button>
+  <section class="ps-panel">
+    <h2 class="ps-sec-title"><span class="ps-sec-lead">文件库检索</span></h2>
+    <div class="sd-toolbar">
+      <input class="ps-input sd-search" type="search" id="searchInput" placeholder="搜索文件名、AI 标签或摘要" />
+      <button type="button" class="ps-btn ps-btn--sm ps-btn--active chip" data-cat="all">全部</button>
+      <button type="button" class="ps-btn ps-btn--sm ps-btn--ghost chip" data-cat="photo">照片</button>
+      <button type="button" class="ps-btn ps-btn--sm ps-btn--ghost chip" data-cat="capture">松果实拍</button>
+      <button type="button" class="ps-btn ps-btn--sm ps-btn--ghost chip" data-cat="video">视频</button>
+      <button type="button" class="ps-btn ps-btn--sm ps-btn--ghost chip" data-cat="doc">文档</button>
+      <button type="button" class="ps-btn ps-btn--sm" id="refreshBtn">刷新</button>
     </div>
-    <div class="grid" id="fileGrid" style="margin-top:12px"></div>
-  </div>
+    <div class="sd-grid" id="fileGrid"></div>
+  </section>
 
-  <div class="card">
-    <h2 style="font-size:14px;margin-bottom:8px;color:#e9d5ff">跨端剪贴板 · Quick Clip</h2>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-      <input type="text" id="clipInput" placeholder="粘贴网址、取件码或备注，一键推到局域网各端…" style="flex:1;min-width:200px" />
-      <button class="btn primary" id="clipSendBtn">发送</button>
-      <button class="btn" id="clipClearBtn">清空</button>
+  <section class="ps-panel">
+    <h2 class="ps-sec-title"><span class="ps-sec-lead">跨端剪贴板 · Quick Clip</span></h2>
+    <div class="sd-clip-bar">
+      <input class="ps-input sd-clip-input" type="text" id="clipInput" placeholder="粘贴网址、取件码或备注，回车一键推到局域网各端" />
+      <button type="button" class="ps-btn" id="clipSendBtn">发送</button>
+      <button type="button" class="ps-btn ps-btn--ghost" id="clipClearBtn">清空</button>
     </div>
-    <div id="clipList" style="display:flex;flex-direction:column;gap:6px"></div>
-  </div>
+    <div class="sd-clip-list" id="clipList"></div>
+  </section>
 
-  <div class="card">
+  <section class="ps-panel">
     <details>
-      <summary>无线 ADB 30 秒配对 & 网页语音控机</summary>
-      <div class="adb-grid">
-        <input type="text" id="pairAddr" placeholder="配对地址 如 192.168.31.88:37123" />
-        <input type="text" id="pairCode" placeholder="6位配对码" />
-        <button class="btn" id="pairBtn">执行配对</button>
+      <summary class="sd-adb-summary">无线 ADB 配对与语音指令控机</summary>
+      <div class="sd-adb-grid">
+        <input class="ps-input" type="text" id="pairAddr" placeholder="配对地址 如 192.168.31.88:37123" />
+        <input class="ps-input" type="text" id="pairCode" placeholder="6 位配对码" />
+        <button type="button" class="ps-btn" id="pairBtn">执行配对</button>
       </div>
-      <div class="adb-grid">
-        <input type="text" id="connAddr" placeholder="调试地址 如 192.168.31.88:41234" />
-        <button class="btn primary" id="connBtn">连接手机 ADB</button>
-        <input type="text" id="cmdInput" placeholder="输入指令 如 下一首 / 淘宝搜耳机" />
-        <button class="btn" id="cmdBtn">发送指令</button>
+      <div class="sd-adb-grid">
+        <input class="ps-input" type="text" id="connAddr" placeholder="调试地址 如 192.168.31.88:41234" />
+        <button type="button" class="ps-btn" id="connBtn">连接手机 ADB</button>
+        <input class="ps-input" type="text" id="cmdInput" placeholder="指令 如 下一首 / 淘宝搜耳机" />
+        <button type="button" class="ps-btn" id="cmdBtn">发送指令</button>
       </div>
-      <div class="sub" id="adbHint" style="margin-top:8px">配对码仅本次内存传递，绝不落盘保存。</div>
+      <div class="sd-adb-hint" id="adbHint">配对码仅本次内存传递，绝不落盘保存。</div>
     </details>
-  </div>
-</div>
-
-<script>
+  </section>
+"""
+    + build_footer_html("pinelink")
+    + '</div><script>'
+    + MATRIX_NAV_JS
+    + r"""
 (() => {
   let curCat = "all";
   let timer = null;
@@ -690,12 +694,11 @@ SKYDRIVE_HTML = r"""<!doctype html>
       const s = await apiJson("/api/status");
       const q = s.quota || {};
       $("engText").textContent = s.engine_label || "就绪";
-      $("engDot").className = "dot" + (s.engine_tone === "ok" ? "" : " warn");
       $("countPill").textContent = (q.item_count || 0) + " 项文件";
       $("quotaLeft").textContent = "剩余 " + (q.free_gb || 0) + " GB / 总 " + (q.total_gb || 0) + " GB";
       $("quotaRight").textContent = "云盘已存 " + (q.vault_used_mb || 0) + " MB";
       $("quotaFill").style.width = Math.max(4, Math.min(100, q.used_pct || 10)) + "%";
-    } catch (e) {
+    } catch (_) {
       $("engText").textContent = "连接中断";
     }
   }
@@ -705,77 +708,78 @@ SKYDRIVE_HTML = r"""<!doctype html>
     while (grid.firstChild) grid.removeChild(grid.firstChild);
     if (!items || !items.length) {
       const empty = document.createElement("div");
-      empty.className = "empty";
-      empty.textContent = "云盘暂无匹配文件 — 拖入照片或点击「松果拍一张」立即入库";
+      empty.className = "ps-empty";
+      empty.textContent = "云盘暂无匹配文件，拖入照片或点击松果拍一张即可入库";
       grid.appendChild(empty);
       return;
     }
     items.forEach((it) => {
       const card = document.createElement("div");
-      card.className = "item";
+      card.className = "sd-item";
       const dlUrl = "/api/download/" + encodeURIComponent(it.stored_name);
 
       if (it.is_image) {
         const img = document.createElement("img");
-        img.className = "thumb";
+        img.className = "sd-thumb";
         img.src = dlUrl + "?inline=1";
         img.alt = it.display_name;
         img.addEventListener("click", () => {
           $("lbImg").src = dlUrl + "?inline=1";
-          $("lightbox").style.display = "flex";
+          $("lbCap").textContent = it.display_name;
+          $("lightbox").classList.add("is-open");
         });
         card.appendChild(img);
       } else {
         const box = document.createElement("div");
-        box.className = "doc-thumb";
-        const ext = (it.display_name.split(".").pop() || "FILE").toUpperCase().slice(0, 6);
-        box.textContent = ext;
+        box.className = "sd-doc-thumb";
+        box.textContent = (it.display_name.split(".").pop() || "FILE").toUpperCase().slice(0, 6);
         card.appendChild(box);
       }
 
       const meta = document.createElement("div");
-      meta.className = "meta";
+      meta.className = "sd-meta";
       const name = document.createElement("div");
-      name.className = "name";
+      name.className = "sd-name";
       name.textContent = it.display_name;
       meta.appendChild(name);
 
       const sum = document.createElement("div");
-      sum.className = "sum";
+      sum.className = "sd-sum";
       sum.textContent = (it.size_human || "") + (it.summary ? " · " + it.summary : "");
       meta.appendChild(sum);
 
       const tags = document.createElement("div");
-      tags.className = "tags";
+      tags.className = "sd-tags";
       (it.tags || []).forEach((t) => {
         const sp = document.createElement("span");
-        sp.className = "tag";
+        sp.className = "sd-tag";
         sp.textContent = t;
         tags.appendChild(sp);
       });
       meta.appendChild(tags);
 
       const ops = document.createElement("div");
-      ops.className = "item-ops";
+      ops.className = "sd-ops";
       const aiBtn = document.createElement("button");
-      aiBtn.className = "btn sm";
-      aiBtn.textContent = "AI标签";
+      aiBtn.type = "button";
+      aiBtn.className = "ps-btn ps-btn--sm";
+      aiBtn.textContent = "标签";
       aiBtn.addEventListener("click", async () => {
         try {
           await apiJson("/api/ai_tag", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ item_id: it.item_id }) });
-          showToast("已完成 AI 语义归档");
+          showToast("已完成语义归档");
           loadFiles();
         } catch (err) { showToast(err.message); }
       });
       const dlBtn = document.createElement("a");
-      dlBtn.className = "btn sm";
+      dlBtn.className = "ps-btn ps-btn--sm";
       dlBtn.textContent = "下载";
       dlBtn.href = dlUrl;
       dlBtn.download = it.display_name;
-      dlBtn.style.textDecoration = "none";
 
       const delBtn = document.createElement("button");
-      delBtn.className = "btn sm danger";
+      delBtn.type = "button";
+      delBtn.className = "ps-btn ps-btn--sm ps-btn--danger";
       delBtn.textContent = "删";
       delBtn.addEventListener("click", async () => {
         try {
@@ -809,7 +813,7 @@ SKYDRIVE_HTML = r"""<!doctype html>
     let okCount = 0;
     let dedupCount = 0;
     for (const f of files) {
-      $("upHint").textContent = "正在流式上传：" + f.name + " …";
+      $("upHint").textContent = "正在流式上传：" + f.name;
       try {
         const res = await fetch("/api/upload", {
           method: "POST",
@@ -824,15 +828,16 @@ SKYDRIVE_HTML = r"""<!doctype html>
         showToast(f.name + ": " + err.message);
       }
     }
-    $("upHint").textContent = "已完成 " + okCount + " 项" + (dedupCount ? "（其中 " + dedupCount + " 项 SHA-256 秒传）" : "");
+    $("upHint").textContent = "已完成 " + okCount + " 项" + (dedupCount ? "（其中 " + dedupCount + " 项秒传）" : "");
     showToast("上传完成 " + okCount + " 项");
     refreshAll();
   }
 
   $("fileInput").addEventListener("change", (e) => uploadFiles(e.target.files));
   const drop = $("dropZone");
-  drop.addEventListener("dragover", (e) => { e.preventDefault(); });
-  drop.addEventListener("drop", (e) => { e.preventDefault(); uploadFiles(e.dataTransfer.files); });
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("is-drag"); });
+  drop.addEventListener("dragleave", () => { drop.classList.remove("is-drag"); });
+  drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("is-drag"); uploadFiles(e.dataTransfer.files); });
   $("snapBtn").addEventListener("click", async () => {
     try {
       const r = await apiJson("/api/capture", { method: "POST" });
@@ -850,14 +855,17 @@ SKYDRIVE_HTML = r"""<!doctype html>
   $("searchInput").addEventListener("input", () => loadFiles());
   document.querySelectorAll(".chip").forEach((c) => {
     c.addEventListener("click", () => {
-      document.querySelectorAll(".chip").forEach((x) => x.classList.remove("on"));
-      c.classList.add("on");
+      document.querySelectorAll(".chip").forEach((x) => { x.className = "ps-btn ps-btn--sm ps-btn--ghost chip"; });
+      c.className = "ps-btn ps-btn--sm ps-btn--active chip";
       curCat = c.dataset.cat;
       loadFiles();
     });
   });
-  $("lightbox").addEventListener("click", () => { $("lightbox").style.display = "none"; });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("lightbox").style.display = "none"; });
+
+  function closeLb() { $("lightbox").classList.remove("is-open"); $("lbImg").src = ""; }
+  $("lbClose").addEventListener("click", closeLb);
+  $("lightbox").addEventListener("click", (e) => { if (e.target === $("lightbox")) closeLb(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeLb(); });
 
   $("pairBtn").addEventListener("click", async () => {
     try {
@@ -886,14 +894,23 @@ SKYDRIVE_HTML = r"""<!doctype html>
       const data = await apiJson("/api/clips");
       const list = $("clipList");
       list.textContent = "";
-      (data.clips || []).forEach((c) => {
+      const clips = data.clips || [];
+      if (!clips.length) {
+        const em = document.createElement("div");
+        em.className = "ps-empty";
+        em.textContent = "剪贴板为空，粘贴内容回车即可跨端共享";
+        list.appendChild(em);
+        return;
+      }
+      clips.forEach((c) => {
         const row = document.createElement("div");
-        row.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;background:rgba(15,23,42,.65);border:1px solid #2b3852;border-radius:8px;padding:7px 10px;font-size:12px";
+        row.className = "sd-clip-row";
         const span = document.createElement("span");
+        span.className = "sd-clip-text";
         span.textContent = "[" + c.created_at + "] " + c.text;
-        span.style.cssText = "word-break:break-all;flex:1";
         const btn = document.createElement("button");
-        btn.className = "btn sm";
+        btn.type = "button";
+        btn.className = "ps-btn ps-btn--sm";
         btn.textContent = "复制";
         btn.addEventListener("click", async () => {
           try { await navigator.clipboard.writeText(c.text); showToast("已复制"); }
@@ -904,7 +921,7 @@ SKYDRIVE_HTML = r"""<!doctype html>
     } catch (_) {}
   }
 
-  $("clipSendBtn").addEventListener("click", async () => {
+  async function submitClip() {
     const txt = $("clipInput").value.trim();
     if (!txt) { showToast("请输入内容"); return; }
     try {
@@ -913,7 +930,9 @@ SKYDRIVE_HTML = r"""<!doctype html>
       showToast("已写入跨端剪贴板");
       loadClips();
     } catch (err) { showToast(err.message); }
-  });
+  }
+  $("clipSendBtn").addEventListener("click", submitClip);
+  $("clipInput").addEventListener("keydown", (e) => { if (e.key === "Enter") submitClip(); });
   $("clipClearBtn").addEventListener("click", async () => {
     try { await apiJson("/api/clips", { method: "DELETE" }); loadClips(); showToast("已清空剪贴板"); }
     catch (err) { showToast(err.message); }
@@ -923,10 +942,8 @@ SKYDRIVE_HTML = r"""<!doctype html>
   loadClips();
   setInterval(() => { loadStatus(); loadClips(); }, 4000);
 })();
-</script>
-</body>
-</html>
-"""
+</script></body></html>"""
+)
 
 
 def _make_web_handler(

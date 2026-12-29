@@ -135,17 +135,14 @@ def generate_pinedeck_icon(out_path: Path) -> None:
     c = _make_base_icon((56, 189, 248), (34, 197, 94))
     fg = np.zeros_like(c)
 
-    # 上方审单窗口（留出右上角独立徽章空间）
-    _draw_rounded_box(fg, 96, 118, 396, 294, 28, (20, 30, 44), -1)
-    _draw_rounded_box(fg, 96, 118, 396, 294, 28, (56, 189, 248), 11)
-    # 窗口顶栏左侧小圆点
-    cv2.circle(fg, (132, 152), 7, _rgb_to_bgr((239, 68, 68)) + (255,), -1, cv2.LINE_AA)
-    cv2.circle(fg, (156, 152), 7, _rgb_to_bgr((245, 158, 11)) + (255,), -1, cv2.LINE_AA)
-    cv2.circle(fg, (180, 152), 7, _rgb_to_bgr((34, 197, 94)) + (255,), -1, cv2.LINE_AA)
+    # 上方审单窗口（留出右上角独立徽章空间，去除 macOS 红黄绿三点杂色）
+    _draw_rounded_box(fg, 96, 118, 396, 294, 28, (19, 23, 30), -1)
+    _draw_rounded_box(fg, 96, 118, 396, 294, 28, (64, 178, 232), 11)
+    cv2.line(fg, (128, 152), (240, 152), _rgb_to_bgr((82, 94, 114)) + (255,), 6, cv2.LINE_AA)
     # 3 行结构化字段条
-    _draw_rounded_box(fg, 128, 184, 308, 202, 8, (56, 189, 248), -1)
-    _draw_rounded_box(fg, 128, 218, 356, 236, 8, (203, 219, 238), -1)
-    _draw_rounded_box(fg, 128, 252, 272, 270, 8, (136, 154, 178), -1)
+    _draw_rounded_box(fg, 128, 184, 308, 202, 8, (64, 178, 232), -1)
+    _draw_rounded_box(fg, 128, 218, 356, 236, 8, (226, 232, 240), -1)
+    _draw_rounded_box(fg, 128, 252, 272, 270, 8, (134, 143, 158), -1)
 
     # 下方迷你机械键盘底座
     _draw_rounded_box(fg, 92, 322, 420, 408, 22, (26, 36, 52), -1)
@@ -171,33 +168,29 @@ def generate_pinedeck_icon(out_path: Path) -> None:
 
 
 def generate_pinesight_icon(out_path: Path) -> None:
-    """PineSight Pro：雷达青碧透视 3D 安全走廊 + 双层雷达波 + 精密 TTC 准星。"""
-    c = _make_base_icon((34, 211, 238), (245, 158, 11))
+    """PineSight Pro：冰青透视安全走廊 + 单枚精密琥珀警示目标点（双色收敛）。"""
+    c = _make_base_icon((38, 192, 216), (235, 160, 28))
     fg = np.zeros_like(c)
 
-    # 顶部双层声纳波弧
-    cx, cy_wave = 256, 212
-    cv2.ellipse(fg, (cx, cy_wave), (144, 128), 0, 222, 318, _rgb_to_bgr((34, 211, 238)) + (255,), 16, cv2.LINE_AA)
-    cv2.ellipse(fg, (cx, cy_wave), (104, 92), 0, 220, 320, _rgb_to_bgr((52, 211, 153)) + (255,), 14, cv2.LINE_AA)
-    cv2.circle(fg, (cx, 84), 16, _rgb_to_bgr((56, 189, 248)) + (255,), -1, cv2.LINE_AA)
+    cx = 256
+    cyan = _rgb_to_bgr((38, 192, 216)) + (255,)
+    cyan_dim = _rgb_to_bgr((82, 134, 152)) + (255,)
+    amber = _rgb_to_bgr((235, 160, 28)) + (255,)
 
-    # 透视 3D 走廊梯形边与横线
-    cyan = _rgb_to_bgr((34, 211, 238)) + (255,)
-    mint = _rgb_to_bgr((52, 211, 153)) + (255,)
-    cv2.line(fg, (108, 410), (192, 206), cyan, 15, cv2.LINE_AA)
-    cv2.line(fg, (404, 410), (320, 206), cyan, 15, cv2.LINE_AA)
-    cv2.line(fg, (108, 410), (404, 410), mint, 13, cv2.LINE_AA)
-    cv2.line(fg, (150, 316), (362, 316), _rgb_to_bgr((245, 158, 11)) + (255,), 11, cv2.LINE_AA)
+    # 顶部克制单道声纳波弧
+    cv2.ellipse(fg, (cx, 204), (132, 116), 0, 224, 316, cyan_dim, 12, cv2.LINE_AA)
 
-    # 中心 TTC 雷达准星
-    ty = 266
-    cv2.circle(fg, (cx, ty), 56, _rgb_to_bgr((12, 18, 26)) + (255,), -1, cv2.LINE_AA)
-    cv2.circle(fg, (cx, ty), 46, _rgb_to_bgr((245, 158, 11)) + (255,), 12, cv2.LINE_AA)
-    cv2.line(fg, (cx - 78, ty), (cx - 50, ty), _rgb_to_bgr((245, 158, 11)) + (255,), 12, cv2.LINE_AA)
-    cv2.line(fg, (cx + 50, ty), (cx + 78, ty), _rgb_to_bgr((245, 158, 11)) + (255,), 12, cv2.LINE_AA)
-    cv2.line(fg, (cx, ty - 78), (cx, ty - 50), _rgb_to_bgr((245, 158, 11)) + (255,), 12, cv2.LINE_AA)
-    cv2.line(fg, (cx, ty + 50), (cx, ty + 78), _rgb_to_bgr((245, 158, 11)) + (255,), 12, cv2.LINE_AA)
-    cv2.circle(fg, (cx, ty), 20, _rgb_to_bgr((239, 68, 68)) + (255,), -1, cv2.LINE_AA)
+    # 透视 3D 走廊梯形边与水平分距线
+    cv2.line(fg, (108, 404), (196, 188), cyan, 15, cv2.LINE_AA)
+    cv2.line(fg, (404, 404), (316, 188), cyan, 15, cv2.LINE_AA)
+    cv2.line(fg, (108, 404), (404, 404), cyan_dim, 12, cv2.LINE_AA)
+    cv2.line(fg, (152, 304), (360, 304), cyan_dim, 9, cv2.LINE_AA)
+
+    # 中心唯一琥珀警示目标点（环 + 实心核）
+    ty = 254
+    cv2.circle(fg, (cx, ty), 52, _rgb_to_bgr((14, 18, 24)) + (255,), -1, cv2.LINE_AA)
+    cv2.circle(fg, (cx, ty), 44, amber, 11, cv2.LINE_AA)
+    cv2.circle(fg, (cx, ty), 18, amber, -1, cv2.LINE_AA)
 
     _blend_layer(c, fg[:, :, :3], fg[:, :, 3].astype(np.float32) / 255.0)
     _save_icon(c, out_path)
@@ -498,34 +491,31 @@ def generate_pinelockon_icon(out_path: Path) -> None:
 
 
 def generate_pinebubble_icon(out_path: Path) -> None:
-    """PineBubble：霓虹泡泡紫粉深石墨底板 + 立体发光玻璃泡泡圆环 + 镜面弯月高光 + 四角星芒。"""
-    c = _make_base_icon((232, 121, 249), (56, 189, 248))
+    """PineBubble：深暗单色阳极圆环 + 极简光学气泡透镜高光（重构去霓虹笑脸涂鸦）。"""
+    c = _make_base_icon((198, 118, 232), (110, 96, 152))
     fg = np.zeros_like(c)
 
-    magenta = _rgb_to_bgr((232, 121, 249)) + (255,)
-    pink_hi = _rgb_to_bgr((245, 208, 254)) + (255,)
-    cyan = _rgb_to_bgr((56, 189, 248)) + (255,)
-    slate_dark = _rgb_to_bgr((20, 14, 28)) + (255,)
+    accent = _rgb_to_bgr((198, 118, 232)) + (255,)
+    metal = _rgb_to_bgr((196, 204, 218)) + (255,)
+    ring_dim = _rgb_to_bgr((66, 56, 84)) + (255,)
+    slate_dark = _rgb_to_bgr((16, 15, 22)) + (255,)
 
-    # 主圆形玻璃泡泡体 + 霓虹双色外环
-    cv2.circle(fg, (256, 256), 146, slate_dark, -1, cv2.LINE_AA)
-    cv2.ellipse(fg, (256, 256), (146, 146), 0, 180, 360, magenta, 16, cv2.LINE_AA)
-    cv2.ellipse(fg, (256, 256), (146, 146), 0, 0, 180, cyan, 16, cv2.LINE_AA)
-    cv2.circle(fg, (256, 256), 116, _rgb_to_bgr((44, 28, 62)) + (255,), 4, cv2.LINE_AA)
+    # 主阳极金属圆环（单色系收敛，无紫粉撞天蓝）
+    cv2.circle(fg, (256, 256), 144, slate_dark, -1, cv2.LINE_AA)
+    cv2.circle(fg, (256, 256), 144, accent, 14, cv2.LINE_AA)
+    cv2.circle(fg, (256, 256), 116, ring_dim, 5, cv2.LINE_AA)
 
-    # 左上玻璃高光弯月与小光斑
-    cv2.ellipse(fg, (256, 256), (110, 110), 0, 208, 258, pink_hi, 14, cv2.LINE_AA)
-    cv2.circle(fg, (194, 178), 11, pink_hi, -1, cv2.LINE_AA)
+    # 中心光学透镜球体 + 克制镜面高光弯月
+    cv2.circle(fg, (256, 256), 72, _rgb_to_bgr((34, 28, 46)) + (255,), -1, cv2.LINE_AA)
+    cv2.circle(fg, (256, 256), 72, metal, 4, cv2.LINE_AA)
+    cv2.ellipse(fg, (256, 256), (104, 104), 0, 208, 258, metal, 12, cv2.LINE_AA)
+    cv2.ellipse(fg, (256, 256), (48, 48), 0, 210, 265, _rgb_to_bgr((238, 242, 248)) + (255,), 9, cv2.LINE_AA)
+    cv2.circle(fg, (238, 218), 9, _rgb_to_bgr((238, 242, 248)) + (255,), -1, cv2.LINE_AA)
 
-    # 中央萌趣电子表情 + 闪烁星芒（代表潮玩桌宠 + 24合一百变副屏）
-    cv2.circle(fg, (214, 244), 16, pink_hi, -1, cv2.LINE_AA)
-    cv2.circle(fg, (298, 244), 16, cyan, -1, cv2.LINE_AA)
-    cv2.ellipse(fg, (256, 266), (44, 30), 0, 18, 162, pink_hi, 12, cv2.LINE_AA)
-
-    # 右上悬浮小气泡
-    cv2.circle(fg, (366, 148), 32, slate_dark, -1, cv2.LINE_AA)
-    cv2.circle(fg, (366, 148), 32, magenta, 10, cv2.LINE_AA)
-    cv2.circle(fg, (356, 138), 7, pink_hi, -1, cv2.LINE_AA)
+    # 右上悬浮精密微气泡
+    cv2.circle(fg, (368, 148), 28, slate_dark, -1, cv2.LINE_AA)
+    cv2.circle(fg, (368, 148), 28, accent, 9, cv2.LINE_AA)
+    cv2.circle(fg, (359, 139), 6, metal, -1, cv2.LINE_AA)
 
     _blend_layer(c, fg[:, :, :3], fg[:, :, 3].astype(np.float32) / 255.0)
     _save_icon(c, out_path)

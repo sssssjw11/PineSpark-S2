@@ -51,6 +51,7 @@ from pinecore.ui import (  # noqa: E402
     TouchFeedback,
     compute_contain_rect,
     draw_button,
+    draw_panel,
     draw_pill,
     draw_rounded_rect,
     draw_toast,
@@ -59,6 +60,8 @@ from pinecore.ui import (  # noqa: E402
     layout_bottom_bar,
     load_board_font,
     make_color,
+    soft_border,
+    soft_surface,
     wrap_text,
 )
 
@@ -102,15 +105,15 @@ INFO_RECT = Rect(x=10, y=302, w=620, h=44)
 def build_ui_buttons() -> Tuple[List[Rect], List[Rect]]:
     mid_row = layout_bottom_bar(
         [
-            ("演练DRY", "mode_dry"),
-            ("引导", "mode_guide"),
+            ("安全演练", "mode_dry"),
+            ("引导标注", "mode_guide"),
             ("无障碍", "mode_bg"),
             ("接管", "mode_drive"),
             ("退出", "quit"),
         ],
         width=SCREEN_WIDTH,
         height=414,
-        bar_height=46,
+        bar_height=38,
         margin=10,
         gap=8,
     )
@@ -123,11 +126,49 @@ def build_ui_buttons() -> Tuple[List[Rect], List[Rect]]:
         ],
         width=SCREEN_WIDTH,
         height=SCREEN_HEIGHT,
-        bar_height=58,
+        bar_height=52,
         margin=10,
         gap=10,
     )
     return mid_row, bottom_row
+
+
+def _zh_verb_tag(raw: str) -> str:
+    up = str(raw or "").strip().upper()
+    return {
+        "POINT": "定位",
+        "ARROW": "指引",
+        "CIRCLE": "圈选",
+        "SAY": "提示",
+        "PRESS": "点击",
+        "TAP": "点击",
+        "TYPE": "输入",
+        "WAIT": "等待",
+        "CONFIRM": "确认",
+        "STOP": "急停",
+        "RIPPLE": "涟漪",
+        "HIGHLIGHT": "高亮",
+    }.get(up, str(raw or "")[:4])
+
+
+def _mode_zh_label(mode: DiveMode) -> str:
+    return {
+        DiveMode.DRY_RUN: "安全演练",
+        DiveMode.GUIDE: "引导标注",
+        DiveMode.BACKGROUND: "无障碍",
+        DiveMode.DRIVE: "接管",
+    }.get(mode, "引导标注")
+
+
+def _clean_status_text(raw: str) -> str:
+    s = str(raw or "").strip()
+    if "sensitive_element:" in s:
+        tail = s.split("sensitive_element:", 1)[1].split(")", 1)[0].strip()
+        return f"检测到{tail or '敏感'}高危操作，请核对后放行"
+    s = s.replace("DRY_RUN", "安全演练").replace("DRY", "演练").replace("GUIDE", "引导").replace("BG", "无障碍")
+    s = s.replace("引导 引导模式", "引导标注模式").replace("引导  引导模式", "引导标注模式")
+    s = s.replace("点击右上角设置或第2项订阅即可管理续费", "点右上角设置或第2项管理续费")
+    return s
 
 
 def _first_line(text: str, max_cols: float) -> str:
@@ -178,7 +219,15 @@ def _compose_phone_preview_rgb(masked_bgr: Optional[np.ndarray], ink_items: Tupl
         elif it.kind == "arrow":
             x2 = int(round(it.x2 / 1000.0 * (tw - 1)))
             y2 = int(round(it.y2 / 1000.0 * (th - 1)))
-            cv2.arrowedLine(resized, (x1, y1), (x2, y2), col_bgr, 3, cv2.LINE_AA, tipLength=0.22)
+            # 略微缩短箭尖避免直接糊在目标文字中心，改为 2px 精密细箭头
+            dx, dy = x2 - x1, y2 - y1
+            dist = math.hypot(dx, dy)
+            if dist > 20.0:
+                tx2 = int(round(x2 - (dx / dist) * 10.0))
+                ty2 = int(round(y2 - (dy / dist) * 10.0))
+            else:
+                tx2, ty2 = x2, y2
+            cv2.arrowedLine(resized, (x1, y1), (tx2, ty2), col_bgr, 2, cv2.LINE_AA, tipLength=0.18)
         elif it.kind == "highlight":
             x2 = int(round(it.x2 / 1000.0 * (tw - 1)))
             y2 = int(round(it.y2 / 1000.0 * (th - 1)))
@@ -207,129 +256,96 @@ def render_dive_frame(
     ts = time.monotonic() if now_ts is None else float(now_ts)
     canvas.draw_rect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, color=make_color(THEME["bg"]), thickness=-1)
 
-    mode_col = INK_YELLOW if snap.mode == DiveMode.GUIDE else (THEME["ok"] if snap.mode == DiveMode.BACKGROUND else (THEME["danger"] if snap.mode == DiveMode.DRIVE else DIVE_ACCENT))
+    mode_col = DIVE_ACCENT if snap.mode in (DiveMode.GUIDE, DiveMode.DRY_RUN) else (THEME["ok"] if snap.mode == DiveMode.BACKGROUND else THEME["danger"])
+    mode_zh = _mode_zh_label(snap.mode)
     st_txt, st_col = _state_badge(snap.state)
     draw_top_bar(
         canvas,
         "PineDive",
         accent=DIVE_ACCENT,
         pills=[
-            {"text": snap.mode.label, "fill": THEME["surface_alt"], "border": mode_col, "fg": mode_col, "dot_rgb": mode_col, "scale": 0.66},
-            {"text": st_txt, "fill": THEME["surface_alt"], "border": st_col, "fg": st_col, "dot_rgb": st_col, "scale": 0.66},
+            {"text": mode_zh, "dot_rgb": mode_col, "scale": 0.66},
+            {"text": st_txt, "dot_rgb": st_col, "scale": 0.66},
         ],
         fn_hint="[Fn×2]",
         fps=fps if (fps is not None and fps > 0) else None,
         height=44,
     )
 
-    # 左卡：等比居中手机屏 + Click-Through Ink 墨迹叠加
-    draw_rounded_rect(
+    # 左卡：顶部独立信息条（将「盾:N / #N项」彻底移出手机模拟屏，避免遮挡状态栏）
+    draw_panel(
         canvas,
-        SCREEN_RECT.x - 1,
-        SCREEN_RECT.y - 1,
-        SCREEN_RECT.w + 2,
-        SCREEN_RECT.h + 2,
-        10,
-        fill=(6, 9, 14),
-        border=INK_YELLOW if snap.state == DiveState.AWAITING_CONFIRM else (THEME["danger"] if snap.state == DiveState.STOPPED else THEME["border"]),
-        border_thickness=2 if snap.state in (DiveState.AWAITING_CONFIRM, DiveState.STOPPED) else 1,
+        SCREEN_RECT.x,
+        SCREEN_RECT.y,
+        SCREEN_RECT.w,
+        SCREEN_RECT.h,
+        radius=10,
+        elevated=False,
+        border=soft_border(THEME["danger"], 0.36) if snap.state == DiveState.STOPPED else THEME["border_soft"],
     )
-    inner = Rect(SCREEN_RECT.x + 4, SCREEN_RECT.y + 4, SCREEN_RECT.w - 8, SCREEN_RECT.h - 8)
+    priv_txt = f"隐私屏蔽 {snap.privacy_redactions} 处"
+    priv_col = THEME["ok"] if snap.privacy_redactions > 0 else THEME["muted"]
+    _safe_text(canvas, SCREEN_RECT.x + 12, SCREEN_RECT.y + 7, priv_txt, priv_col, scale=0.58)
+    _safe_text(canvas, SCREEN_RECT.x2 - 96, SCREEN_RECT.y + 7, f"{snap.element_count} 控件 · {'演练' if snap.source == 'demo_phone' else '实时'}", THEME["muted"], scale=0.56)
+    canvas.draw_line(SCREEN_RECT.x + 8, SCREEN_RECT.y + 26, SCREEN_RECT.x2 - 8, SCREEN_RECT.y + 26, color=make_color(THEME["border_soft"]), thickness=1)
+
+    inner = Rect(SCREEN_RECT.x + 6, SCREEN_RECT.y + 30, SCREEN_RECT.w - 12, SCREEN_RECT.h - 36)
     fit_rect = compute_contain_rect(360, 640, inner)
     rgb = _compose_phone_preview_rgb(masked_bgr, snap.ink_items, fit_rect)
     if rgb is not None:
         m_img = image.cv2image(np.ascontiguousarray(rgb), bgr=False, copy=False)
         canvas.draw_image(fit_rect.x, fit_rect.y, m_img)
 
-    # 左侧状态微胶囊（隐私涂黑数 & 无障碍控件数）
-    priv_col = THEME["ok"] if snap.privacy_redactions > 0 else THEME["muted"]
-    draw_pill(
-        canvas,
-        SCREEN_RECT.x + 8,
-        SCREEN_RECT.y + 10,
-        66,
-        20,
-        f"盾:{snap.privacy_redactions}",
-        fill=THEME["surface"],
-        border=priv_col,
-        fg=priv_col,
-        dot_rgb=priv_col,
-        scale=0.58,
-    )
-    draw_pill(
-        canvas,
-        SCREEN_RECT.x2 - 74,
-        SCREEN_RECT.y + 10,
-        66,
-        20,
-        f"#{snap.element_count}项",
-        fill=THEME["surface"],
-        border=DIVE_ACCENT,
-        fg=DIVE_ACCENT,
-        scale=0.58,
-    )
-    draw_pill(
-        canvas,
-        SCREEN_RECT.x + 8,
-        SCREEN_RECT.y2 - 26,
-        92,
-        20,
-        "SIM 手机屏" if snap.source == "demo_phone" else "ADB 实时",
-        fill=THEME["surface"],
-        border=THEME["border"],
-        fg=THEME["muted"],
-        scale=0.56,
-    )
-
-    # 右卡：Decider -> Planner -> Action 三段双脑看板
-    draw_rounded_rect(canvas, BRAIN_RECT.x, BRAIN_RECT.y, BRAIN_RECT.w, BRAIN_RECT.h, 10, fill=THEME["surface"], border=THEME["border"], border_thickness=1)
-    seg_labels = ("Decider", "Planner", "Action")
+    # 右卡：Decider -> Planner -> Action 三段双脑看板（回归安静 border_soft）
+    draw_panel(canvas, BRAIN_RECT.x, BRAIN_RECT.y, BRAIN_RECT.w, BRAIN_RECT.h, radius=10, accent_bar=DIVE_ACCENT)
+    seg_labels = ("快判", "规划", "执行")
     seg_w = (BRAIN_RECT.w - 20) // 3
     cy = BRAIN_RECT.y + 16
-    canvas.draw_line(BRAIN_RECT.x + 10 + seg_w // 2, cy, BRAIN_RECT.x + 10 + seg_w * 2 + seg_w // 2, cy, color=make_color(DIVE_ACCENT), thickness=2)
+    canvas.draw_line(BRAIN_RECT.x + 10 + seg_w // 2, cy, BRAIN_RECT.x + 10 + seg_w * 2 + seg_w // 2, cy, color=make_color(THEME["border"]), thickness=1)
     for i, sl in enumerate(seg_labels):
         cx = BRAIN_RECT.x + 10 + i * seg_w + seg_w // 2
-        dot_c = INK_YELLOW if (i == 2 and snap.state == DiveState.AWAITING_CONFIRM) else (THEME["ok"] if i == 0 else DIVE_ACCENT)
-        canvas.draw_circle(cx, cy, 5, color=make_color(dot_c), thickness=-1)
-        _safe_text(canvas, cx - 22, cy + 8, sl, THEME["text"] if i != 2 else dot_c, scale=0.58)
+        dot_c = DIVE_ACCENT if (i == 2 and snap.state == DiveState.AWAITING_CONFIRM) else (THEME["ok"] if i == 0 else DIVE_ACCENT)
+        canvas.draw_circle(cx, cy, 4, color=make_color(dot_c), thickness=-1)
+        _safe_text(canvas, cx - 14, cy + 8, sl, THEME["text"] if i != 2 else dot_c, scale=0.58)
     canvas.draw_line(BRAIN_RECT.x + 12, BRAIN_RECT.y + 42, BRAIN_RECT.x2 - 12, BRAIN_RECT.y + 42, color=make_color(THEME["border_soft"]), thickness=1)
 
-    _safe_text(canvas, BRAIN_RECT.x + 12, BRAIN_RECT.y + 48, _first_line(snap.title, 30.0), DIVE_ACCENT, scale=0.74)
+    _safe_text(canvas, BRAIN_RECT.x + 16, BRAIN_RECT.y + 49, _first_line(snap.title, 30.0), THEME["text"], scale=0.74)
 
-    row_y = BRAIN_RECT.y + 74
+    row_y = BRAIN_RECT.y + 76
     for verb_tag, risk, text in snap.action_log[:4]:
         if row_y + 28 > BRAIN_RECT.y2 - 32:
             break
-        stripe_col = INK_YELLOW if risk == "confirm" else (THEME["danger"] if risk == "blocked" else THEME["ok"])
-        draw_rounded_rect(canvas, BRAIN_RECT.x + 10, row_y, BRAIN_RECT.w - 20, 28, 6, fill=THEME["surface_alt"])
-        draw_rounded_rect(canvas, BRAIN_RECT.x + 10, row_y + 3, 3, 22, 2, fill=stripe_col)
-        _safe_text(canvas, BRAIN_RECT.x + 18, row_y + 7, verb_tag[:6], stripe_col, scale=0.58)
-        _safe_text(canvas, BRAIN_RECT.x + 74, row_y + 6, _first_line(text, 29.0), THEME["text"] if risk == "safe" else stripe_col, scale=0.64)
+        stripe_col = THEME["warn"] if risk == "confirm" else (THEME["danger"] if risk == "blocked" else THEME["ok"])
+        draw_rounded_rect(canvas, BRAIN_RECT.x + 12, row_y, BRAIN_RECT.w - 24, 28, 6, fill=THEME["surface_alt"])
+        canvas.draw_rect(BRAIN_RECT.x + 12, row_y + 6, 2, 16, color=make_color(stripe_col), thickness=-1)
+        _safe_text(canvas, BRAIN_RECT.x + 20, row_y + 7, _zh_verb_tag(verb_tag), stripe_col, scale=0.60)
+        _safe_text(canvas, BRAIN_RECT.x + 62, row_y + 6, _first_line(_clean_status_text(text), 34.0), THEME["text"] if risk == "safe" else stripe_col, scale=0.64)
         row_y += 33
 
     canvas.draw_line(BRAIN_RECT.x + 12, BRAIN_RECT.y2 - 28, BRAIN_RECT.x2 - 12, BRAIN_RECT.y2 - 28, color=make_color(THEME["border_soft"]), thickness=1)
-    foot = f"伴侣 {web_url}" if web_url else "双按Fn或甩机急停 · 隐私自动涂黑"
-    _safe_text(canvas, BRAIN_RECT.x + 12, BRAIN_RECT.y2 - 21, _first_line(foot, 46.0), THEME["muted"], scale=0.58)
+    foot = f"伴侣 {web_url}" if web_url else "双按Fn或轻甩急停 · 隐私自动屏蔽"
+    _safe_text(canvas, BRAIN_RECT.x + 16, BRAIN_RECT.y2 - 21, _first_line(foot, 46.0), THEME["muted"], scale=0.58)
 
     # 信息条
-    draw_rounded_rect(canvas, INFO_RECT.x, INFO_RECT.y, INFO_RECT.w, INFO_RECT.h, 9, fill=THEME["surface"], border=THEME["border_soft"], border_thickness=1)
+    draw_panel(canvas, INFO_RECT.x, INFO_RECT.y, INFO_RECT.w, INFO_RECT.h, radius=9, elevated=False)
     draw_pill(
         canvas,
-        INFO_RECT.x + 8,
-        INFO_RECT.y + 9,
-        104,
-        26,
-        snap.mode.label,
-        fill=THEME["surface_alt"],
-        border=mode_col,
-        fg=mode_col,
+        INFO_RECT.x + 10,
+        INFO_RECT.y + 10,
+        96,
+        24,
+        mode_zh,
+        fill=soft_surface(mode_col, 0.14),
+        border=None,
+        fg=THEME["text"],
         dot_rgb=mode_col,
-        scale=0.64,
+        scale=0.62,
+        radius=6,
     )
-    _safe_text(canvas, INFO_RECT.x + 120, INFO_RECT.y + 4, _first_line(snap.say_text, 44.0), THEME["text"], scale=0.66)
-    _safe_text(canvas, INFO_RECT.x + 120, INFO_RECT.y + 23, _first_line(snap.status_message, 46.0), THEME["muted"], scale=0.62)
+    _safe_text(canvas, INFO_RECT.x + 116, INFO_RECT.y + 5, _first_line(_clean_status_text(snap.say_text), 44.0), THEME["text"], scale=0.66)
+    _safe_text(canvas, INFO_RECT.x + 116, INFO_RECT.y + 24, _first_line(_clean_status_text(snap.status_message), 46.0), THEME["muted"], scale=0.62)
 
-    # 中排 5 键
+    # 中排 5 键（轻量导航，「退出」强锁 exit）
     mode_map = {
         "mode_dry": snap.mode == DiveMode.DRY_RUN,
         "mode_guide": snap.mode == DiveMode.GUIDE,
@@ -339,27 +355,26 @@ def render_dive_frame(
     for btn in mid_buttons:
         is_p = bool(feedback and feedback.is_pressed(btn.action, ts))
         if btn.action == "quit":
-            draw_button(canvas, btn, variant="danger_outline", accent=THEME["danger"], pressed=is_p)
+            draw_button(canvas, btn, variant="exit", accent=DIVE_ACCENT, pressed=is_p)
         elif mode_map.get(btn.action, False):
             draw_button(canvas, btn, variant="active", accent=DIVE_ACCENT, pressed=is_p)
         else:
             draw_button(canvas, btn, variant="secondary", accent=DIVE_ACCENT, pressed=is_p)
 
-    # 底排 4 键
+    # 底排 4 键（统一橙色家族，急停独占低噪砖红描边）
     cta_label = "确认放行" if snap.state == DiveState.AWAITING_CONFIRM else ("画引导" if snap.mode == DiveMode.GUIDE else "立即执行")
-    cta_col = INK_YELLOW if snap.state == DiveState.AWAITING_CONFIRM else DIVE_ACCENT
     for btn in bottom_buttons:
         is_p = bool(feedback and feedback.is_pressed(btn.action, ts))
         if btn.action == "primary_cta":
             cbtn = Rect(btn.x, btn.y, btn.w, btn.h, label=cta_label, action=btn.action)
-            draw_button(canvas, cbtn, variant="primary", accent=cta_col, pressed=is_p)
+            draw_button(canvas, cbtn, variant="primary", accent=DIVE_ACCENT, pressed=is_p)
         elif btn.action == "stop":
-            draw_button(canvas, btn, variant="primary" if snap.state == DiveState.STOPPED else "danger_outline", accent=THEME["danger"], pressed=is_p)
+            draw_button(canvas, btn, variant="danger_outline", accent=THEME["danger"], pressed=is_p)
         else:
             draw_button(canvas, btn, variant="secondary", accent=DIVE_ACCENT, pressed=is_p)
 
     if toast is not None:
-        draw_toast(canvas, toast, now=ts, y=260)
+        draw_toast(canvas, toast, now=ts, y=50)
 
 
 class PineDiveApp:

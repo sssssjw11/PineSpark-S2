@@ -49,6 +49,7 @@ from pinecore.ui import (  # noqa: E402
     TouchFeedback,
     compute_contain_rect,
     draw_button,
+    draw_panel,
     draw_pill,
     draw_progress_bar,
     draw_rounded_rect,
@@ -59,6 +60,8 @@ from pinecore.ui import (  # noqa: E402
     layout_bottom_bar,
     load_board_font,
     make_color,
+    soft_border,
+    soft_surface,
     wrap_text,
 )
 
@@ -269,31 +272,10 @@ def render_lens_frame(
     tag_txt = "示范DEMO" if is_demo else ("景深开" if depth_enabled else "仅骨架")
     tag_col = LENS_ACCENT if is_demo else (THEME["accent"] if depth_enabled else THEME["muted"])
 
-    # 顶栏：琥珀金竖标 + 红点场号胶囊 + 状态胶囊 + 模式胶囊 + FPS
+    # 顶栏精简 ≤2 枚无框柔底微标
     pills = [
-        {
-            "text": _first_line(scene_label, 10.5),
-            "fill": THEME["surface_alt"],
-            "border": THEME["border"],
-            "fg": THEME["text"],
-            "dot_rgb": THEME["danger"],  # 影视录制红点
-            "scale": 0.70,
-        },
-        {
-            "text": badge_txt,
-            "fill": THEME["surface_alt"],
-            "border": badge_col,
-            "fg": badge_col,
-            "dot_rgb": badge_col,
-            "scale": 0.70,
-        },
-        {
-            "text": tag_txt,
-            "fill": THEME["surface_alt"],
-            "border": tag_col,
-            "fg": tag_col,
-            "scale": 0.68,
-        },
+        {"text": _first_line(scene_label, 10.5), "dot_rgb": THEME["danger"], "scale": 0.66},
+        {"text": badge_txt, "dot_rgb": badge_col, "scale": 0.66},
     ]
     draw_top_bar(
         canvas,
@@ -372,7 +354,7 @@ def render_lens_frame(
             hty = max(img_rect.y + 1, min(img_rect.y2 - 1, img_rect.y + round(metrics.head_top_y_px / max(1, src_h) * img_rect.h)))
             canvas.draw_line(hx - 24, hty, hx + 24, hty, color=make_color(h_ring), thickness=2)
 
-    # 左圆角侧卡：大号倾角 Roll + 迷你垂直 Pitch -8°~+3° 甜区游标条
+    # 拆除左红右黄全霓虹框：双侧卡外框一律回归安静 border_soft
     h_col = (
         THEME["ok"]
         if (horizon and horizon.roll_level == "ok")
@@ -380,67 +362,45 @@ def render_lens_frame(
     )
     left_x = 6
     left_w = max(96, img_rect.x - 12)
-    draw_rounded_rect(canvas, left_x, VIEW_RECT.y + 10, left_w, 282, 10, fill=THEME["surface"], border=h_col, border_thickness=1)
-    _safe_text(canvas, left_x + 10, VIEW_RECT.y + 20, "ROLL", THEME["muted"], scale=0.62)
-    _safe_text(canvas, left_x + 8, VIEW_RECT.y + 38, f"{roll_deg:+5.1f}°", h_col, scale=0.90)
+    draw_panel(canvas, left_x, VIEW_RECT.y + 10, left_w, 282, radius=10, accent_bar=h_col if (horizon and horizon.roll_level == "alert") else None)
+    _safe_text(canvas, left_x + 12, VIEW_RECT.y + 20, "ROLL", THEME["muted"], scale=0.60)
+    _safe_text(canvas, left_x + 10, VIEW_RECT.y + 38, f"{roll_deg:+5.1f}°", h_col, scale=0.90)
     canvas.draw_line(left_x + 10, VIEW_RECT.y + 72, left_x + left_w - 10, VIEW_RECT.y + 72, color=make_color(THEME["border_soft"]), thickness=1)
 
     p_col = THEME["ok"] if (horizon and horizon.pitch_ok) else LENS_ACCENT
-    _safe_text(canvas, left_x + 10, VIEW_RECT.y + 82, "PITCH", THEME["muted"], scale=0.62)
-    _safe_text(canvas, left_x + 10, VIEW_RECT.y + 100, f"{pitch_deg:+4.1f}°", p_col, scale=0.80)
-    # 垂直甜区游标条
+    _safe_text(canvas, left_x + 12, VIEW_RECT.y + 82, "PITCH", THEME["muted"], scale=0.60)
+    _safe_text(canvas, left_x + 12, VIEW_RECT.y + 100, f"{pitch_deg:+4.1f}°", p_col, scale=0.80)
     _draw_pitch_gauge(canvas, left_x + 16, VIEW_RECT.y + 132, 14, 128, pitch_deg, bool(horizon and horizon.pitch_ok))
     _safe_text(canvas, left_x + 38, VIEW_RECT.y + 132, "+15°", THEME["muted"], scale=0.56)
     _safe_text(canvas, left_x + 38, VIEW_RECT.y + 172, "+3°", THEME["ok"], scale=0.56)
     _safe_text(canvas, left_x + 38, VIEW_RECT.y + 216, "-8°", THEME["ok"], scale=0.56)
     _safe_text(canvas, left_x + 38, VIEW_RECT.y + 248, "-15°", THEME["muted"], scale=0.56)
-    _safe_text(canvas, left_x + 12, VIEW_RECT.y + 268, "甜区 -8~+3°", THEME["ok"], scale=0.56)
+    _safe_text(canvas, left_x + 12, VIEW_RECT.y + 268, "甜区 -8~+3°", THEME["muted"], scale=0.56)
 
-    # 右圆角侧卡：4 颗构图守门胶囊指示灯 + 头留白/三分偏 + 场记 N（DEMO 时标示范）
+    # 右侧卡：4 项守门改瑞士精密指示灯列表（2×12px 竖条 + 柔白名 + 精简状态字，省 30% 呼吸留白）
     right_x = img_rect.x2 + 6
     right_w = max(96, SCREEN_WIDTH - right_x - 6)
-    right_border = LENS_ACCENT if is_demo else THEME["border"]
-    draw_rounded_rect(canvas, right_x, VIEW_RECT.y + 10, right_w, 282, 10, fill=THEME["surface"], border=right_border, border_thickness=1)
-    hdr_txt = "守门·示范" if is_demo else "构图守门"
-    _safe_text(canvas, right_x + 10, VIEW_RECT.y + 20, hdr_txt, LENS_ACCENT if is_demo else THEME["muted"], scale=0.64)
+    draw_panel(canvas, right_x, VIEW_RECT.y + 10, right_w, 282, radius=10)
+    hdr_txt = "守门 · 示范" if is_demo else "构图守门"
+    _safe_text(canvas, right_x + 12, VIEW_RECT.y + 20, hdr_txt, THEME["muted"], scale=0.62)
 
-    lamp_y = VIEW_RECT.y + 44
+    lamp_y = VIEW_RECT.y + 48
     for name, l_col in _guard_lamp_statuses(horizon, metrics):
-        draw_pill(
-            canvas,
-            right_x + 8,
-            lamp_y,
-            right_w - 16,
-            24,
-            name,
-            fill=THEME["surface_alt"],
-            border=l_col,
-            fg=THEME["text"],
-            dot_rgb=l_col,
-            scale=0.66,
-        )
-        lamp_y += 30
+        st_lbl = "OK" if l_col == THEME["ok"] else ("待" if l_col == THEME["muted"] else "警")
+        canvas.draw_rect(right_x + 12, lamp_y + 4, 2, 12, color=make_color(l_col), thickness=-1)
+        _safe_text(canvas, right_x + 20, lamp_y + 2, name, THEME["text"], scale=0.66)
+        _safe_text(canvas, right_x + right_w - 28, lamp_y + 3, st_lbl, l_col, scale=0.60)
+        canvas.draw_line(right_x + 12, lamp_y + 24, right_x + right_w - 12, lamp_y + 24, color=make_color(THEME["border_soft"]), thickness=1)
+        lamp_y += 28
 
-    canvas.draw_line(right_x + 10, lamp_y + 4, right_x + right_w - 10, lamp_y + 4, color=make_color(THEME["border_soft"]), thickness=1)
     hr_txt = "--" if (metrics is None or metrics.headroom_ratio is None) else f"{metrics.headroom_ratio * 100:.1f}%"
     th_txt = "--" if (metrics is None or metrics.thirds_offset is None) else f"{metrics.thirds_offset:.2f}"
-    _safe_text(canvas, right_x + 10, lamp_y + 14, "头留白", THEME["muted"], scale=0.60)
-    _safe_text(canvas, right_x + 10, lamp_y + 30, hr_txt, THEME["text"], scale=0.78)
-    _safe_text(canvas, right_x + 10, lamp_y + 56, "三分偏", THEME["muted"], scale=0.60)
-    _safe_text(canvas, right_x + 10, lamp_y + 72, th_txt, LENS_ACCENT, scale=0.78)
-    draw_pill(
-        canvas,
-        right_x + 8,
-        VIEW_RECT.y + 258,
-        right_w - 16,
-        24,
-        f"场记 {slate_count}",
-        fill=THEME["surface_alt"],
-        border=THEME["ok"],
-        fg=THEME["ok"],
-        dot_rgb=THEME["ok"],
-        scale=0.64,
-    )
+    _safe_text(canvas, right_x + 12, lamp_y + 8, "头留白", THEME["muted"], scale=0.58)
+    _safe_text(canvas, right_x + 12, lamp_y + 26, hr_txt, THEME["text"], scale=0.78)
+    _safe_text(canvas, right_x + 12, lamp_y + 52, "三分偏", THEME["muted"], scale=0.58)
+    _safe_text(canvas, right_x + 12, lamp_y + 70, th_txt, LENS_ACCENT, scale=0.78)
+    canvas.draw_rect(right_x + 12, VIEW_RECT.y + 262, 2, 10, color=make_color(THEME["ok"]), thickness=-1)
+    _safe_text(canvas, right_x + 20, VIEW_RECT.y + 259, f"场记 {slate_count}", THEME["muted"], scale=0.62)
 
     # 全绿灯自动快门圆角倒计时条
     if green_progress > 0.01:
@@ -456,16 +416,16 @@ def render_lens_frame(
             border_rgb=THEME["border"],
         )
 
-    # 圆角信息条
-    draw_rounded_rect(canvas, INFO_RECT.x, INFO_RECT.y, INFO_RECT.w, INFO_RECT.h, 9, fill=THEME["surface"], border=THEME["border_soft"], border_thickness=1)
+    # 圆角信息条（去除重复双写背景告警）
+    draw_panel(canvas, INFO_RECT.x, INFO_RECT.y, INFO_RECT.w, INFO_RECT.h, radius=9)
     top_msg = director_msg if director_msg else (metrics.advice if metrics is not None else "等待取景…")
     top_col = THEME["ok"] if all_green else (THEME["danger"] if (metrics and (metrics.cut_joints or metrics.clutter.alert)) else THEME["text"])
-    canvas.draw_circle(INFO_RECT.x + 16, INFO_RECT.y + 15, 4, color=make_color(top_col), thickness=-1)
-    _safe_text(canvas, INFO_RECT.x + 28, INFO_RECT.y + 5, _first_line(top_msg, 50), top_col, scale=0.76)
-    sub_msg = f"暗色场记工作台 :{slate_port}  ·  {metrics.clutter.message if metrics else '景深待命'}"
-    _safe_text(canvas, INFO_RECT.x + 28, INFO_RECT.y + 27, _first_line(sub_msg, 58), THEME["muted"], scale=0.66)
+    canvas.draw_rect(INFO_RECT.x + 14, INFO_RECT.y + 10, 2, 12, color=make_color(top_col), thickness=-1)
+    _safe_text(canvas, INFO_RECT.x + 24, INFO_RECT.y + 5, _first_line(top_msg, 50), top_col, scale=0.74)
+    sub_msg = f"场记工作台 :{slate_port}  ·  {scene_label}  ·  {'景深辅助开启' if depth_enabled else '仅骨架模式'}"
+    _safe_text(canvas, INFO_RECT.x + 24, INFO_RECT.y + 27, _first_line(sub_msg, 58), THEME["muted"], scale=0.64)
 
-    # 底部触控栏：快门截帧唯一主 CTA（琥珀金/全绿时翡翠绿），退出低调 danger_outline
+    # 底部触控栏：快门截帧唯一主 CTA，退出强锁 exit
     for btn in buttons:
         is_pressed = bool(feedback and feedback.is_pressed(btn.action, ts))
         if btn.action == "capture":
@@ -486,7 +446,7 @@ def render_lens_frame(
                 pressed=is_pressed,
             )
         elif btn.action == "quit":
-            draw_button(canvas, btn, variant="danger_outline", accent=THEME["danger"], pressed=is_pressed)
+            draw_button(canvas, btn, variant="exit", accent=LENS_ACCENT, pressed=is_pressed)
         else:
             draw_button(canvas, btn, variant="secondary", accent=LENS_ACCENT, pressed=is_pressed)
 

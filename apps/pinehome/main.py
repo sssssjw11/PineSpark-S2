@@ -66,7 +66,9 @@ from pinecore.ui import (  # noqa: E402
     draw_button,
     draw_confirm_banner,
     draw_pill,
+    draw_panel,
     draw_progress_bar,
+    draw_qr_plate,
     draw_rounded_rect,
     draw_toast,
     draw_top_bar,
@@ -75,6 +77,8 @@ from pinecore.ui import (  # noqa: E402
     layout_bottom_bar,
     load_board_font,
     make_color,
+    soft_border,
+    soft_surface,
     wrap_text,
 )
 
@@ -140,21 +144,21 @@ def _maix_image_to_bgr(cam_img) -> Optional[np.ndarray]:
 
 
 def _draw_qr_matrix(canvas, x: int, y: int, side: int, matrix: Optional[List[List[bool]]]) -> None:
-    """用水平游程矩形高速绘制高清带静区二维码（纯原生 MaixPy 绘制，零 Pillow）。"""
+    """用水平游程矩形在柔象牙纸白托盘上高速绘制高清带静区二维码（纯原生 MaixPy，零 Pillow）。"""
     if canvas is None or not HAS_MAIX:
         return
-    draw_rounded_rect(canvas, x, y, side, side, 10, fill=THEME["white"])
+    inner = draw_qr_plate(canvas, x, y, side, side, radius=10, pad=10, border=THEME["border"])
     if not matrix:
         _safe_text(canvas, x + 78, y + side // 2 - 10, "二维码准备中", THEME["muted"], scale=0.72)
         return
     n = len(matrix)
-    # 至少预留约 4 个模块纯白静区（280px 白卡下 V7 45×45 得 mod_px=5 -> 225px 本体 + 27.5px 静区）
-    min_quiet = 18
-    mod_px = max(2, min(8, (side - 2 * min_quiet) // n))
+    # 至少预留约 4 个模块静区（280px 柔纸卡下 V7/V8 稳定秒解且防眩光）
+    min_quiet = 12
+    mod_px = max(2, min(8, (inner.w - 2 * min_quiet) // n))
     qr_px = mod_px * n
-    ox = x + (side - qr_px) // 2
-    oy = y + (side - qr_px) // 2
-    black = make_color(THEME["black"])
+    ox = inner.x + (inner.w - qr_px) // 2
+    oy = inner.y + (inner.h - qr_px) // 2
+    black = make_color(THEME["bg"])
     for r, row in enumerate(matrix):
         y0 = oy + r * mod_px
         c = 0
@@ -169,7 +173,7 @@ def _draw_qr_matrix(canvas, x: int, y: int, side: int, matrix: Optional[List[Lis
 
 
 def build_bottom_buttons(mode: HomeMode) -> List[Rect]:
-    primary_label = "识别" if mode == HomeMode.POINT else ("刷新" if mode != HomeMode.PAIR else "重刷码")
+    primary_label = "识别" if mode == HomeMode.POINT else "刷新"
     primary_action = "primary_act"
     return layout_bottom_bar(
         [
@@ -468,7 +472,7 @@ class PineHomeApp:
                 self.trigger_point_match(frame_bgr)
             elif self.mode == HomeMode.PAIR:
                 self.ensure_mijia_qr(force=True)
-                self.toast.show("正在刷新米家二维码…", "ok")
+                self.toast.show("已刷新登录码", "info")
             else:
                 def _sync_w() -> None:
                     try:
@@ -603,21 +607,22 @@ class PineHomeApp:
         draw_viewfinder_corners(canvas, ax, ay, aim_w, aim_h, color=aim_col, length=22, thickness=3)
         canvas.draw_circle(SCREEN_WIDTH // 2, ay + aim_h // 2, 4, color=make_color(aim_col), thickness=2)
 
-        # 右上角甩机提示胶囊
+        # 右上角甩机提示胶囊（无亮外框柔底微标）
         shake_sc = self.bridge.get_scene(self.bridge.shake_scene_id)
         if shake_sc:
             draw_pill(
                 canvas,
-                SCREEN_WIDTH - 154,
+                SCREEN_WIDTH - 148,
                 54,
-                142,
-                24,
-                f"甩机:{shake_sc.name}",
+                136,
+                22,
+                f"甩机 · {shake_sc.name}",
                 fill=THEME["surface"],
-                border=HOME_ACCENT,
+                border=None,
                 fg=THEME["text"],
                 dot_rgb=HOME_ACCENT,
                 scale=0.62,
+                radius=6,
             )
 
         # 左上角提示胶囊
@@ -625,33 +630,35 @@ class PineHomeApp:
             canvas,
             12,
             54,
-            174,
-            24,
-            f"对准家电按 [Fn] 识别",
+            166,
+            22,
+            "对准家电按 [Fn] 识别",
             fill=THEME["surface"],
-            border=THEME["border"],
+            border=None,
             fg=THEME["muted"],
             scale=0.62,
+            radius=6,
         )
 
-        # 底部设备浮卡
-        card = Rect(10, 336, SCREEN_WIDTH - 20, 80)
-        draw_rounded_rect(canvas, card.x, card.y, card.w, card.h, 12, fill=THEME["surface"], border=aim_col, border_thickness=1)
+        # 底部设备浮卡（严格留 8px 呼吸间隙，surface 暗板 + 顶部微光棱，去亮绿全框）
+        card = Rect(10, 332, SCREEN_WIDTH - 20, 78)
+        draw_panel(canvas, card.x, card.y, card.w, card.h, radius=10, accent_bar=aim_col, elevated=True, border=THEME["border"])
         if dev is not None:
             metric_txt, _ratio = _device_metric_text(dev)
-            _safe_text(canvas, card.x + 16, card.y + 12, dev.name, THEME["text"], scale=0.86)
+            _safe_text(canvas, card.x + 18, card.y + 12, dev.name, THEME["text"], scale=0.86)
             draw_pill(
                 canvas,
-                card.x + 178,
-                card.y + 10,
-                74,
+                card.x + 182,
+                card.y + 11,
+                72,
                 22,
                 _risk_label(dev.risk_level, dev.power_on),
-                fill=THEME["surface_alt"],
-                border=aim_col,
+                fill=soft_surface(aim_col, 0.14) if (dev.risk_level != "safe" or dev.power_on) else THEME["surface"],
+                border=None,
                 fg=aim_col if dev.risk_level != "safe" or dev.power_on else THEME["muted"],
-                dot_rgb=aim_col if dev.power_on or dev.risk_level != "safe" else THEME["muted"],
+                dot_rgb=aim_col if dev.power_on or dev.risk_level != "safe" else THEME["border"],
                 scale=0.60,
+                radius=6,
             )
             reason = self.last_match.reason if self.last_match else metric_txt
             detail_line = (
@@ -661,7 +668,7 @@ class PineHomeApp:
             )
             _safe_text(
                 canvas,
-                card.x + 16,
+                card.x + 18,
                 card.y + 44,
                 _first_line(detail_line, 38.0),
                 THEME["muted"],
@@ -670,15 +677,15 @@ class PineHomeApp:
 
             minus_lbl, plus_lbl = _point_aux_labels(dev)
             if minus_lbl and plus_lbl:
-                r_m = Rect(card.x2 - 234, card.y + 18, 66, 44, minus_lbl, "pt_act:minus")
-                r_p = Rect(card.x2 - 162, card.y + 18, 66, 44, plus_lbl, "pt_act:plus")
+                r_m = Rect(card.x2 - 234, card.y + 17, 66, 44, minus_lbl, "pt_act:minus")
+                r_p = Rect(card.x2 - 162, card.y + 17, 66, 44, plus_lbl, "pt_act:plus")
                 draw_button(canvas, r_m, accent=HOME_ACCENT, variant="secondary", pressed=self.feedback.is_pressed(r_m.action), scale=0.72)
                 draw_button(canvas, r_p, accent=HOME_ACCENT, variant="secondary", pressed=self.feedback.is_pressed(r_p.action), scale=0.72)
                 regions.extend([r_m, r_p])
 
             tog_lbl = "关闭" if dev.power_on else "开启"
-            r_t = Rect(card.x2 - 90, card.y + 18, 78, 44, tog_lbl, "pt_act:toggle")
-            tog_var = "danger_outline" if dev.risk_level == "blocked" else ("primary" if not dev.power_on else "active")
+            r_t = Rect(card.x2 - 90, card.y + 17, 78, 44, tog_lbl, "pt_act:toggle")
+            tog_var = "danger_outline" if dev.risk_level == "blocked" else ("secondary" if dev.power_on else "active")
             draw_button(canvas, r_t, accent=aim_col, variant=tog_var, pressed=self.feedback.is_pressed(r_t.action), scale=0.78)
             regions.append(r_t)
         else:
@@ -713,6 +720,7 @@ class PineHomeApp:
             rect = Rect(rx, 54, rw, 28, rm, f"room:{rm}")
             active = (rm == self.selected_room)
             pill_col = THEME["warn"] if rm == "安防" else HOME_ACCENT
+            # 取消「安防」Tab 未选中时的突兀黄字，统一中性字阶，仅选中时柔和点亮
             draw_pill(
                 canvas,
                 rect.x,
@@ -720,10 +728,12 @@ class PineHomeApp:
                 rect.w,
                 rect.h,
                 rm,
-                fill=pill_col if active else THEME["surface"],
-                border=pill_col if active else THEME["border"],
-                fg=(9, 13, 19) if active else (THEME["warn"] if rm == "安防" else THEME["text"]),
+                fill=soft_surface(pill_col, 0.18) if active else THEME["surface"],
+                border=pill_col if active else None,
+                fg=THEME["text"] if active else THEME["muted"],
+                dot_rgb=pill_col if active else None,
                 scale=0.68,
+                radius=6,
             )
             regions.append(rect)
             rx += rw + 8
@@ -740,39 +750,51 @@ class PineHomeApp:
             cy = 94 + row_i * 136
             card = Rect(cx, cy, 302, 124, dev.name, f"dev_toggle:{dev.did}")
             acc = _risk_color(dev.risk_level)
-            brd = acc if (dev.risk_level != "safe" or dev.power_on) else THEME["border"]
-            draw_rounded_rect(canvas, card.x, card.y, card.w, card.h, 12, fill=THEME["surface"], border=brd, border_thickness=1)
-            # 顶部色条指示状态
-            draw_rounded_rect(canvas, card.x + 12, card.y + 12, 4, 24, 2, fill=acc if dev.power_on or dev.risk_level != "safe" else THEME["border"])
-            _safe_text(canvas, card.x + 24, card.y + 13, _first_line(dev.name, 14.0), THEME["text"], scale=0.80)
+            is_lit = bool(dev.power_on or dev.risk_level != "safe")
+            # 反转明暗隐喻：已开设备微亮 elevated + 左侧 3px 品牌竖标；已关沉入暗底 surface
+            draw_panel(
+                canvas,
+                card.x,
+                card.y,
+                card.w,
+                card.h,
+                radius=10,
+                accent_bar=acc if is_lit else None,
+                elevated=bool(dev.power_on),
+                border=soft_border(acc, 0.28) if dev.risk_level != "safe" else THEME["border_soft"],
+            )
+            _safe_text(canvas, card.x + 18, card.y + 13, _first_line(dev.name, 14.0), THEME["text"] if is_lit else THEME["muted"], scale=0.80)
             draw_pill(
                 canvas,
-                card.x2 - 82,
+                card.x2 - 80,
                 card.y + 12,
-                70,
+                68,
                 22,
                 _risk_label(dev.risk_level, dev.power_on),
-                fill=THEME["surface_alt"],
-                border=acc if dev.risk_level != "safe" or dev.power_on else THEME["border"],
-                fg=acc if dev.risk_level != "safe" or dev.power_on else THEME["muted"],
-                dot_rgb=acc if dev.power_on or dev.risk_level != "safe" else THEME["muted"],
+                fill=soft_surface(acc, 0.14) if is_lit else THEME["surface_alt"],
+                border=None,
+                fg=acc if is_lit else THEME["muted"],
+                dot_rgb=acc if is_lit else THEME["border"],
                 scale=0.58,
+                radius=6,
             )
             metric_txt, ratio = _device_metric_text(dev)
-            _safe_text(canvas, card.x + 14, card.y + 48, f"{dev.room_name} · {metric_txt}", THEME["muted"], scale=0.66)
+            _safe_text(canvas, card.x + 18, card.y + 48, f"{dev.room_name} · {metric_txt}", THEME["muted"], scale=0.66)
             can_adjust = dev.risk_level == "safe" and dev.category in ("light", "ac", "fan", "curtain")
+            bar_col = acc if dev.power_on else THEME["border"]
             if can_adjust:
-                draw_progress_bar(canvas, card.x + 14, card.y + 74, 178, 8, ratio, fill_rgb=acc)
-                rm_btn = Rect(card.x + 14, card.y + 88, 44, 26, "-", f"dev_minus:{dev.did}")
-                rp_btn = Rect(card.x + 64, card.y + 88, 44, 26, "+", f"dev_plus:{dev.did}")
+                draw_progress_bar(canvas, card.x + 18, card.y + 74, 174, 6, ratio, fill_rgb=bar_col)
+                rm_btn = Rect(card.x + 18, card.y + 88, 44, 26, "-", f"dev_minus:{dev.did}")
+                rp_btn = Rect(card.x + 68, card.y + 88, 44, 26, "+", f"dev_plus:{dev.did}")
                 draw_button(canvas, rm_btn, accent=HOME_ACCENT, variant="ghost", pressed=self.feedback.is_pressed(rm_btn.action), scale=0.72)
                 draw_button(canvas, rp_btn, accent=HOME_ACCENT, variant="ghost", pressed=self.feedback.is_pressed(rp_btn.action), scale=0.72)
                 regions.extend([rm_btn, rp_btn])
             else:
-                draw_progress_bar(canvas, card.x + 14, card.y + 82, 178, 10, ratio, fill_rgb=acc)
+                draw_progress_bar(canvas, card.x + 18, card.y + 84, 174, 6, ratio, fill_rgb=bar_col)
             btn_lbl = "开锁确认" if dev.risk_level == "blocked" else ("关闭" if dev.power_on else "开启")
             btn_r = Rect(card.x2 - 92, card.y + 72, 78, 36, btn_lbl, f"dev_toggle:{dev.did}")
-            btn_var = "danger_outline" if dev.risk_level == "blocked" else ("primary" if not dev.power_on else "active")
+            # 已开用弱暗键「关闭」；已关用低调青绿描边「开启」；高危用克制砖红描边
+            btn_var = "danger_outline" if dev.risk_level == "blocked" else ("secondary" if dev.power_on else "active")
             draw_button(canvas, btn_r, accent=acc, variant=btn_var, pressed=self.feedback.is_pressed(btn_r.action), scale=0.68)
             regions.append(btn_r)
 
@@ -800,32 +822,45 @@ class PineHomeApp:
             cy = 84 + row_i * 140
             is_bound = (self.bridge.shake_scene_id == sc.scene_id)
             acc = _risk_color(sc.risk_level)
-            brd = HOME_ACCENT if is_bound else (acc if sc.risk_level != "safe" else THEME["border"])
-            draw_rounded_rect(canvas, cx, cy, 302, 128, 12, fill=THEME["surface"], border=brd, border_thickness=2 if is_bound else 1)
-            _safe_text(canvas, cx + 16, cy + 16, sc.name, THEME["text"], scale=0.88)
+            # 仅已绑甩机那张加左侧 3px 青绿竖标；取消全框霓虹绿/黄与 4 颗实心绿按钮内战
+            draw_panel(
+                canvas,
+                cx,
+                cy,
+                302,
+                128,
+                radius=10,
+                accent_bar=HOME_ACCENT if is_bound else (THEME["warn"] if sc.risk_level == "confirm" else None),
+                elevated=is_bound,
+                border=soft_border(HOME_ACCENT, 0.30) if is_bound else THEME["border_soft"],
+            )
+            _safe_text(canvas, cx + 18, cy + 16, sc.name, THEME["text"], scale=0.88)
             badge_txt = "甩机触发" if is_bound else ("需确认" if sc.risk_level == "confirm" else ("高危锁" if sc.risk_level == "blocked" else "安全直控"))
+            badge_col = HOME_ACCENT if is_bound else (acc if sc.risk_level != "safe" else THEME["muted"])
             draw_pill(
                 canvas,
-                cx + 196,
+                cx + 202,
                 cy + 14,
-                92,
+                86,
                 22,
                 badge_txt,
-                fill=THEME["surface_alt"],
-                border=brd,
-                fg=HOME_ACCENT if is_bound else acc,
-                dot_rgb=HOME_ACCENT if is_bound else acc,
+                fill=soft_surface(badge_col, 0.14) if (is_bound or sc.risk_level != "safe") else THEME["surface_alt"],
+                border=None,
+                fg=badge_col,
+                dot_rgb=badge_col if (is_bound or sc.risk_level != "safe") else None,
                 scale=0.58,
+                radius=6,
             )
             sub_txt = sc.risk_reason if sc.risk_reason else "点击立即执行联动动作"
-            _safe_text(canvas, cx + 16, cy + 52, _first_line(sub_txt, 30.0), THEME["muted"], scale=0.64)
+            _safe_text(canvas, cx + 18, cy + 52, _first_line(sub_txt, 30.0), THEME["muted"], scale=0.64)
 
-            r_run = Rect(cx + 16, cy + 80, 128, 36, "立即执行", f"sc_run:{sc.scene_id}")
-            draw_button(canvas, r_run, accent=acc, variant="primary" if sc.risk_level == "safe" else "danger_outline", pressed=self.feedback.is_pressed(r_run.action), scale=0.68)
+            r_run = Rect(cx + 18, cy + 80, 126, 36, "立即执行", f"sc_run:{sc.scene_id}")
+            run_var = "danger_outline" if sc.risk_level == "blocked" else ("active" if is_bound else "secondary")
+            draw_button(canvas, r_run, accent=acc, variant=run_var, pressed=self.feedback.is_pressed(r_run.action), scale=0.68)
             regions.append(r_run)
             if sc.risk_level == "safe":
-                r_bind = Rect(cx + 154, cy + 80, 132, 36, "已绑甩机" if is_bound else "设为甩机", f"sc_bind:{sc.scene_id}")
-                draw_button(canvas, r_bind, accent=HOME_ACCENT, variant="active" if is_bound else "secondary", pressed=self.feedback.is_pressed(r_bind.action), scale=0.66)
+                r_bind = Rect(cx + 154, cy + 80, 130, 36, "已绑甩机" if is_bound else "设为甩机", f"sc_bind:{sc.scene_id}")
+                draw_button(canvas, r_bind, accent=HOME_ACCENT, variant="active" if is_bound else "ghost", pressed=self.feedback.is_pressed(r_bind.action), scale=0.66)
                 regions.append(r_bind)
 
         if self.pending_confirm:
@@ -856,50 +891,54 @@ class PineHomeApp:
             qr_label = f"伴侣页：{self.web_url}"
             qr_ecc = "M"
 
-        # 左侧二维码卡片（286x286 白卡容纳 V8 49x49 mod_px=5 -> 245px 本体 + 20px 静区）
-        draw_rounded_rect(canvas, 12, 54, 296, 354, 12, fill=THEME["surface"], border=HOME_ACCENT, border_thickness=1)
+        # 左侧二维码卡片（暗板 + 柔象牙纸白托盘，去外圈荧光绿框）
+        draw_panel(canvas, 12, 54, 296, 354, radius=10, elevated=False)
         mat = self._get_qr_matrix(qr_text, ecc=qr_ecc)
         _draw_qr_matrix(canvas, 20, 62, 280, mat)
+        short_lbl = _first_line(qr_label, 28.0)
+        pill_w = min(268, max(168, len(short_lbl) * 11 + 24))
         draw_pill(
             canvas,
-            20,
-            352,
-            280,
-            40,
-            _first_line(qr_label, 30.0),
-            fill=THEME["bg"],
-            border=HOME_ACCENT,
-            fg=HOME_ACCENT,
-            dot_rgb=THEME["ok"],
+            20 + (280 - pill_w) // 2,
+            358,
+            pill_w,
+            28,
+            short_lbl,
+            fill=THEME["surface_alt"],
+            border=None,
+            fg=THEME["text"],
+            dot_rgb=HOME_ACCENT,
             scale=0.58,
+            radius=6,
         )
 
         # 右侧步骤与状态卡片
         rx, ry, rw, rh = 320, 54, 308, 354
-        draw_rounded_rect(canvas, rx, ry, rw, rh, 12, fill=THEME["surface"], border=THEME["border"], border_thickness=1)
-        _safe_text(canvas, rx + 16, ry + 16, "接入米家 · 零密码绑定", HOME_ACCENT, scale=0.84)
+        draw_panel(canvas, rx, ry, rw, rh, radius=10, accent_bar=HOME_ACCENT, elevated=False)
+        _safe_text(canvas, rx + 18, ry + 18, "接入米家 · 零密码绑定", THEME["text"], scale=0.84)
         mode_txt = "真实米家已连接" if self.bridge.is_live else ("演示模式（可随时扫码）" if not tk else "等待手机米家 App 确认")
-        _safe_text(canvas, rx + 16, ry + 50, mode_txt, THEME["ok"] if self.bridge.is_live else THEME["text"], scale=0.72)
+        _safe_text(canvas, rx + 18, ry + 52, mode_txt, THEME["ok"] if self.bridge.is_live else HOME_ACCENT, scale=0.72)
 
         steps = (
-            "1. 打开手机「米家 App」",
-            "2. 点右上角「+」→ 扫一扫",
-            "3. 对准左侧二维码并确认登录",
-            "4. 自动同步房间 / 设备 / 场景",
+            ("01", "打开手机「米家 App」"),
+            ("02", "点右上角「+」→ 扫一扫"),
+            ("03", "对准左侧二维码确认登录"),
+            ("04", "自动同步房间 / 设备 / 场景"),
         )
-        for i, line in enumerate(steps):
-            _safe_text(canvas, rx + 16, ry + 86 + i * 28, line, THEME["muted"], scale=0.68)
+        for i, (num, line) in enumerate(steps):
+            _safe_text(canvas, rx + 18, ry + 90 + i * 28, num, HOME_ACCENT, scale=0.66)
+            _safe_text(canvas, rx + 44, ry + 90 + i * 28, line, THEME["muted"], scale=0.66)
 
         rem = tk.remaining_sec() if tk else 300
         tot = tk.timeout_sec if tk else 300
-        _safe_text(canvas, rx + 16, ry + 206, f"二维码有效：{rem}s / {tot}s", THEME["muted"], scale=0.64)
-        draw_progress_bar(canvas, rx + 16, ry + 230, rw - 32, 10, (rem / tot) if tot else 0.0, fill_rgb=HOME_ACCENT)
+        _safe_text(canvas, rx + 18, ry + 208, f"二维码有效：{rem}s / {tot}s", THEME["muted"], scale=0.64)
+        draw_progress_bar(canvas, rx + 18, ry + 232, rw - 36, 6, (rem / tot) if tot else 0.0, fill_rgb=HOME_ACCENT)
 
-        _safe_text(canvas, rx + 16, ry + 252, _first_line(f"伴侣台：{self.web_url}", 38.0), THEME["text"], scale=0.62)
-        _safe_text(canvas, rx + 16, ry + 276, "会话仅以 0600 权限存本地", THEME["muted"], scale=0.60)
+        _safe_text(canvas, rx + 18, ry + 254, _first_line(f"伴侣台：{self.web_url}", 38.0), THEME["text"], scale=0.62)
+        _safe_text(canvas, rx + 18, ry + 278, "登录凭证仅本机加密保存", THEME["muted"], scale=0.60)
 
-        r_tog = Rect(rx + 16, ry + 302, 134, 38, "看伴侣码" if self.qr_view == "mijia" else "看米家码", "qr_toggle")
-        r_ref = Rect(rx + 158, ry + 302, 134, 38, "刷新登录码", "qr_refresh")
+        r_tog = Rect(rx + 18, ry + 302, 132, 38, "看伴侣码" if self.qr_view == "mijia" else "看米家码", "qr_toggle")
+        r_ref = Rect(rx + 158, ry + 302, 132, 38, "刷新登录码", "qr_refresh")
         draw_button(canvas, r_tog, accent=HOME_ACCENT, variant="secondary", pressed=self.feedback.is_pressed(r_tog.action), scale=0.68)
         draw_button(canvas, r_ref, accent=HOME_ACCENT, variant="primary", pressed=self.feedback.is_pressed(r_ref.action), scale=0.68)
         regions.extend([r_tog, r_ref])
@@ -958,11 +997,12 @@ class PineHomeApp:
         cur_act = active_map[self.mode]
         for rect in buttons:
             if rect.action == "quit":
-                var = "danger_outline"
+                var = "exit"
             elif rect.action == cur_act:
                 var = "active"
             elif rect.action == "primary_act":
-                var = "primary"
+                # 仅指物页的「识别」为底栏主 CTA；低频「刷新 / 伴侣码」降级 secondary
+                var = "primary" if self.mode == HomeMode.POINT else "secondary"
             else:
                 var = "secondary"
             draw_button(canvas, rect, accent=HOME_ACCENT, variant=var, pressed=self.feedback.is_pressed(rect.action), scale=0.72)

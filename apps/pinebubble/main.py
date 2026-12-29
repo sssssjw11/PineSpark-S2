@@ -59,8 +59,10 @@ from pinecore.ui import (  # noqa: E402
     TouchFeedback,
     TouchGestureTracker,
     draw_button,
+    draw_panel,
     draw_pill,
     draw_progress_bar,
+    draw_qr_plate,
     draw_rounded_rect,
     draw_toast,
     draw_top_bar,
@@ -68,6 +70,8 @@ from pinecore.ui import (  # noqa: E402
     layout_bottom_bar,
     load_board_font,
     make_color,
+    soft_border,
+    soft_surface,
     wrap_text,
 )
 
@@ -155,13 +159,95 @@ def _clip1(text: str, max_cols: float) -> str:
 
 
 def _draw_bubble_shell(canvas, cx: int, cy: int, r: int, accent: Tuple[int, int, int]) -> None:
-    """绘制致敬 OPPO Bubble 的立体发光圆屏玻璃壳。"""
+    """绘制克制精密阳极氧化圆屏仪表壳（细 2px 主环 + 极弱外晕，去粗霓虹边）。"""
     if canvas is None or not HAS_MAIX:
         return
-    canvas.draw_circle(cx, cy, r + 4, color=make_color((28, 36, 52)), thickness=2)
-    canvas.draw_circle(cx, cy, r, color=make_color((14, 19, 29)), thickness=-1)
-    canvas.draw_circle(cx, cy, r, color=make_color(accent), thickness=3)
-    canvas.draw_circle(cx, cy, r - 6, color=make_color((32, 42, 60)), thickness=1)
+    canvas.draw_circle(cx, cy, r + 3, color=make_color(THEME["border_soft"]), thickness=1)
+    canvas.draw_circle(cx, cy, r, color=make_color(THEME["inset"]), thickness=-1)
+    canvas.draw_circle(cx, cy, r, color=make_color(soft_border(accent, 0.72)), thickness=2)
+    canvas.draw_circle(cx, cy, r - 6, color=make_color(THEME["border_soft"]), thickness=1)
+
+
+def _draw_hub_glyph(canvas, mode_id: str, cx: int, cy: int, col: Tuple[int, int, int]) -> None:
+    """纯原生几何微图标（零 Pillow、零占位圆圈）：一眼识别 24 种玩法功能。"""
+    c_fg = make_color(col)
+    c_hi = make_color(THEME["text"])
+    c_dim = make_color(THEME["surface_hi"])
+    if mode_id == "pet":
+        # 猫耳轮廓 + 柔白双眼
+        canvas.draw_circle(cx - 7, cy - 6, 4, color=c_fg, thickness=1)
+        canvas.draw_circle(cx + 7, cy - 6, 4, color=c_fg, thickness=1)
+        canvas.draw_circle(cx, cy + 2, 9, color=c_fg, thickness=1)
+        canvas.draw_circle(cx - 3, cy + 1, 1, color=c_hi, thickness=-1)
+        canvas.draw_circle(cx + 3, cy + 1, 1, color=c_hi, thickness=-1)
+    elif mode_id == "badge":
+        # 双同心徽章圆
+        canvas.draw_circle(cx, cy, 11, color=c_fg, thickness=2)
+        canvas.draw_circle(cx, cy, 5, color=c_hi, thickness=1)
+    elif mode_id == "mouthpiece":
+        # 对话方框 + 底部三角尾
+        canvas.draw_rect(cx - 10, cy - 8, 20, 13, color=c_fg, thickness=1)
+        canvas.draw_line(cx - 4, cy + 5, cx - 7, cy + 9, color=c_fg, thickness=1)
+        canvas.draw_line(cx - 7, cy + 9, cx + 1, cy + 5, color=c_fg, thickness=1)
+        canvas.draw_line(cx - 6, cy - 2, cx + 6, cy - 2, color=c_hi, thickness=1)
+    elif mode_id == "clock":
+        # 圆形表盘 + 90° 指针
+        canvas.draw_circle(cx, cy, 10, color=c_fg, thickness=1)
+        canvas.draw_line(cx, cy, cx, cy - 6, color=c_hi, thickness=2)
+        canvas.draw_line(cx, cy, cx + 5, cy, color=c_fg, thickness=2)
+    elif mode_id == "danmaku":
+        # 三条错位跑马灯细条
+        canvas.draw_rect(cx - 10, cy - 7, 15, 3, color=c_fg, thickness=-1)
+        canvas.draw_rect(cx - 5, cy - 1, 16, 3, color=c_hi, thickness=-1)
+        canvas.draw_rect(cx - 11, cy + 5, 13, 3, color=c_dim, thickness=-1)
+    elif mode_id == "qrcard":
+        # 2×2 精密二维码方阵
+        canvas.draw_rect(cx - 9, cy - 9, 8, 8, color=c_fg, thickness=1)
+        canvas.draw_rect(cx + 1, cy - 9, 8, 8, color=c_fg, thickness=1)
+        canvas.draw_rect(cx - 9, cy + 1, 8, 8, color=c_fg, thickness=1)
+        canvas.draw_rect(cx + 2, cy + 2, 6, 6, color=c_hi, thickness=-1)
+    elif mode_id in ("cam_thermal", "cam_matrix", "cam_cyber"):
+        # 光学镜头十字准星
+        canvas.draw_circle(cx, cy, 9, color=c_fg, thickness=1)
+        canvas.draw_circle(cx, cy, 3, color=c_hi, thickness=1)
+        canvas.draw_line(cx - 12, cy, cx - 6, cy, color=c_fg, thickness=1)
+        canvas.draw_line(cx + 6, cy, cx + 12, cy, color=c_fg, thickness=1)
+    elif mode_id == "hud_horizon":
+        # 水平仪翼形标
+        canvas.draw_circle(cx, cy, 10, color=c_fg, thickness=1)
+        canvas.draw_line(cx - 9, cy, cx - 3, cy, color=c_hi, thickness=2)
+        canvas.draw_line(cx + 3, cy, cx + 9, cy, color=c_hi, thickness=2)
+    elif mode_id == "muyu":
+        # 极简木鱼椭圆弧 + 小槌点
+        canvas.draw_circle(cx, cy + 2, 9, color=c_fg, thickness=2)
+        canvas.draw_line(cx - 6, cy + 2, cx + 6, cy + 2, color=c_dim, thickness=2)
+        canvas.draw_circle(cx + 5, cy - 8, 3, color=c_hi, thickness=-1)
+    elif mode_id == "food_wheel":
+        # 十字分盘 + 顶标
+        canvas.draw_circle(cx, cy, 10, color=c_fg, thickness=1)
+        canvas.draw_line(cx, cy - 10, cx, cy + 10, color=c_dim, thickness=1)
+        canvas.draw_line(cx - 10, cy, cx + 10, cy, color=c_dim, thickness=1)
+        canvas.draw_circle(cx, cy, 3, color=c_hi, thickness=-1)
+    elif mode_id in ("music_viz", "metronome"):
+        # 四根律动竖柱
+        for idx, bh in enumerate((6, 14, 10, 16)):
+            bx = cx - 9 + idx * 5
+            canvas.draw_rect(bx, cy + 8 - bh, 3, bh, color=c_fg if idx % 2 else c_hi, thickness=-1)
+    elif mode_id in ("deskmonitor", "ticker"):
+        # 折线趋势图
+        canvas.draw_line(cx - 10, cy + 6, cx - 3, cy - 1, color=c_dim, thickness=2)
+        canvas.draw_line(cx - 3, cy - 1, cx + 3, cy + 3, color=c_fg, thickness=2)
+        canvas.draw_line(cx + 3, cy + 3, cx + 10, cy - 7, color=c_hi, thickness=2)
+    elif mode_id == "game_2048":
+        # 2×2 方格棋盘
+        canvas.draw_rect(cx - 9, cy - 9, 8, 8, color=c_fg, thickness=-1)
+        canvas.draw_rect(cx + 1, cy - 9, 8, 8, color=c_dim, thickness=-1)
+        canvas.draw_rect(cx - 9, cy + 1, 8, 8, color=c_dim, thickness=-1)
+        canvas.draw_rect(cx + 1, cy + 1, 8, 8, color=c_hi, thickness=-1)
+    else:
+        # 通用精密 4 象限圆标
+        canvas.draw_rect(cx - 8, cy - 8, 16, 16, color=c_fg, thickness=1)
+        canvas.draw_rect(cx - 3, cy - 3, 6, 6, color=c_hi, thickness=-1)
 
 
 def _rgb_to_maix_image(rgb: np.ndarray):
@@ -742,8 +828,8 @@ class PineBubbleApp:
             draw_top_bar(
                 canvas,
                 "PineBubble",
-                accent=accent,
-                pills=[{"text": status_text, "border": accent, "fg": accent, "dot_rgb": accent}],
+                accent=BUBBLE_ACCENT,
+                pills=[{"text": status_text, "dot_rgb": accent}],
                 fn_hint="[Fn]互动",
                 fps=self.fps_meter.value,
                 telemetry=tel_snap.temp_badge(),
@@ -823,14 +909,22 @@ class PineBubbleApp:
         elif self.mode == "game_2048":
             self._render_2048(canvas)
 
-        # 绘制底栏按钮与 Toast
+        # 绘制底栏按钮与 Toast（退出强锁 exit 终结七十二变；单主 CTA）
         if canvas is not None and HAS_MAIX:
+            primary_actions = {"muyu_hit", "wheel_spin", "flappy_flap", "pet_head", "snap", "pomo_toggle"}
             for r in self._btn_rects:
-                variant = "danger_outline" if r.action == "quit" else ("primary" if r.action in ("muyu_hit", "wheel_spin", "flappy_flap", "pet_head", "snap", "pomo_toggle") else "secondary")
+                if r.action == "quit":
+                    variant = "exit"
+                elif r.action in primary_actions:
+                    variant = "primary"
+                elif self.mode == "hub" and r.action == "mode:qrcard":
+                    variant = "active"
+                else:
+                    variant = "secondary"
                 draw_button(
                     canvas,
                     r,
-                    accent=accent,
+                    accent=BUBBLE_ACCENT,
                     variant=variant,
                     pressed=self.feedback.is_pressed(r.action, now=now),
                 )
@@ -841,20 +935,20 @@ class PineBubbleApp:
     # ------------------------------------------------------------------
 
     def _render_hub(self, canvas) -> None:
-        # 顶部分类 Tab 胶囊（y=50..84）
+        # 顶部分类 Tab（统一沉稳紫蓝单主色，去彩虹争艳）
         tab_w = 148
-        for idx, (cid, cname, ccol) in enumerate(BUBBLE_CATEGORIES):
+        for idx, (cid, cname, _ccol) in enumerate(BUBBLE_CATEGORIES):
             rx = 12 + idx * (tab_w + 8)
             rect = Rect(rx, 50, tab_w, 34, cname, f"cat:{cid}")
             self._tab_rects.append(rect)
             active = idx == self.active_cat_idx
             if canvas is not None and HAS_MAIX:
-                draw_button(canvas, rect, accent=ccol, variant="active" if active else "ghost", scale=0.76)
+                draw_button(canvas, rect, accent=BUBBLE_ACCENT, variant="active" if active else "ghost", scale=0.76)
 
-        cid, cname, ccol = BUBBLE_CATEGORIES[self.active_cat_idx]
+        cid, cname, _ccol = BUBBLE_CATEGORIES[self.active_cat_idx]
         items = modes_in_category(cid)
 
-        # 卡片瓷砖网格（y=94..404）
+        # 精密卡片瓷砖网格（y=96..402）：去 6 根彩虹顶条和亮框胶囊，换专属几何微图标
         cols = 4 if len(items) > 6 else 3
         gap = 10
         tw = (SCREEN_WIDTH - 24 - gap * (cols - 1)) // cols
@@ -867,20 +961,19 @@ class PineBubbleApp:
             tile = Rect(x, y, tw, th, m.title, f"mode:{m.mode_id}")
             self._tile_rects.append(tile)
             if canvas is not None and HAS_MAIX:
-                draw_rounded_rect(canvas, x, y, tw, th, 14, fill=THEME["surface"], border=THEME["border"], border_thickness=1)
-                # 顶部彩色圆弧指示条 + 圆形泡泡图标徽章
-                canvas.draw_rect(x + 14, y + 4, tw - 28, 3, color=make_color(m.color), thickness=-1)
-                canvas.draw_circle(x + 34, y + 42, 18, color=make_color((22, 28, 42)), thickness=-1)
-                canvas.draw_circle(x + 34, y + 42, 18, color=make_color(m.color), thickness=2)
-                canvas.draw_circle(x + 28, y + 36, 4, color=make_color((245, 248, 255)), thickness=-1)
-                _t(canvas, x + 60, y + 30, m.short_title if cols == 4 else m.title, THEME["text"], scale=0.84 if cols == 3 else 0.78)
+                draw_panel(canvas, x, y, tw, th, radius=10, elevated=False)
+                # 圆形深槽底 + 专属几何微图标
+                draw_rounded_rect(canvas, x + 14, y + 18, 40, 40, 10, fill=THEME["inset"], border=THEME["border_soft"], border_thickness=1)
+                _draw_hub_glyph(canvas, m.mode_id, x + 34, y + 38, BUBBLE_ACCENT if i == 0 else m.color)
+                _t(canvas, x + 64, y + 26, m.short_title if cols == 4 else m.title, THEME["text"], scale=0.84 if cols == 3 else 0.78)
                 if cols == 4:
-                    _t(canvas, x + 14, y + 76, _clip1(m.title, 10.0), m.color, scale=0.72)
-                    _t(canvas, x + 14, y + 104, _clip1(m.subtitle, 14.5), THEME["muted"], scale=0.58)
+                    _t(canvas, x + 14, y + 78, _clip1(m.title, 10.0), THEME["text"], scale=0.70)
+                    _t(canvas, x + 14, y + 106, _clip1(m.subtitle, 14.5), THEME["muted"], scale=0.58)
                 else:
-                    _t(canvas, x + 14, y + 82, _clip1(m.subtitle, 18.0), THEME["muted"], scale=0.66)
+                    _t(canvas, x + 14, y + 78, _clip1(m.subtitle, 18.0), THEME["muted"], scale=0.66)
                     tag = "圆屏美学" if m.circular_shell else ("真机相机" if m.needs_camera else "触控交互")
-                    draw_pill(canvas, x + 14, y + 112, 86, 22, tag, fill=THEME["surface_alt"], border=m.color, fg=m.color, scale=0.55)
+                    canvas.draw_rect(x + 14, y + 114, 2, 12, color=make_color(BUBBLE_ACCENT), thickness=-1)
+                    _t(canvas, x + 22, y + 112, tag, THEME["muted"], scale=0.60)
 
         self._btn_rects = layout_bottom_bar(
             [
@@ -946,18 +1039,26 @@ class PineBubbleApp:
             for p in self.pet.particles:
                 _t(canvas, int(cx + p.x), int(cy + p.y), p.text, (253, 164, 175), scale=0.95)
 
-            # 右侧状态卡片
-            draw_rounded_rect(canvas, 376, 66, 250, 326, 16, fill=THEME["surface"], border=THEME["border"], border_thickness=1)
-            _t(canvas, 394, 84, f"{self.pet.name} · 桌面搭子", accent, scale=0.86)
-            _t(canvas, 394, 122, _clip1(self.pet.quote, 22.0), THEME["text"], scale=0.68)
-            _t(canvas, 394, 164, f"好感度：{self.pet.affection}", THEME["muted"], scale=0.72)
-            draw_progress_bar(canvas, 394, 192, 212, 10, min(1.0, (self.pet.affection % 100) / 100.0), fill_rgb=accent)
-            _t(canvas, 394, 218, f"饱食度：{self.pet.hunger}%", THEME["muted"], scale=0.72)
-            draw_progress_bar(canvas, 394, 246, 212, 10, self.pet.hunger / 100.0, fill_rgb=(52, 211, 153))
-            _t(canvas, 394, 282, "互动秘籍：", THEME["text"], scale=0.70)
-            _t(canvas, 394, 310, "• 点击圆屏撸头冒爱心", THEME["muted"], scale=0.62)
-            _t(canvas, 394, 334, "• 倾斜机身物理滑动", THEME["muted"], scale=0.62)
-            _t(canvas, 394, 358, "• 猛摇松果会头晕转圈", THEME["muted"], scale=0.62)
+            # 右侧状态卡片（精密暗板 + 大号仪表数值）
+            draw_panel(canvas, 376, 66, 250, 326, radius=10, accent_bar=accent)
+            _t(canvas, 394, 84, f"{self.pet.name} · 桌面搭子", THEME["text"], scale=0.84)
+            _t(canvas, 394, 120, _clip1(self.pet.quote, 22.0), THEME["muted"], scale=0.66)
+            _t(canvas, 394, 156, "好感度", THEME["muted"], scale=0.64)
+            from pinecore.ui import _measure_text as _ui_measure
+            aff_txt = f"{self.pet.affection:03d}"
+            aff_w, _ = _ui_measure(aff_txt, 0.92)
+            _t(canvas, 394 + 212 - aff_w, 148, aff_txt, accent, scale=0.92)
+            draw_progress_bar(canvas, 394, 182, 212, 8, min(1.0, (self.pet.affection % 100) / 100.0), fill_rgb=accent)
+            _t(canvas, 394, 210, "饱食度", THEME["muted"], scale=0.64)
+            hng_txt = f"{self.pet.hunger:3d}%"
+            hng_w, _ = _ui_measure(hng_txt, 0.92)
+            _t(canvas, 394 + 212 - hng_w, 202, hng_txt, THEME["ok"], scale=0.92)
+            draw_progress_bar(canvas, 394, 236, 212, 8, self.pet.hunger / 100.0, fill_rgb=THEME["ok"])
+            canvas.draw_line(394, 266, 606, 266, color=make_color(THEME["border_soft"]), thickness=1)
+            _t(canvas, 394, 282, "互动方式", THEME["text"], scale=0.68)
+            _t(canvas, 394, 308, "点圆屏撸头冒爱心", THEME["muted"], scale=0.62)
+            _t(canvas, 394, 332, "倾斜机身物理滑动", THEME["muted"], scale=0.62)
+            _t(canvas, 394, 356, "轻摇松果触发头晕", THEME["muted"], scale=0.62)
 
         self._btn_rects = layout_bottom_bar(
             [("首页", "hub"), ("撸头 +2", "pet_head"), ("喂小鱼干", "pet_feed"), ("摇晕它", "pet_shake"), ("退出", "quit")],
@@ -1101,31 +1202,31 @@ class PineBubbleApp:
     def _render_qrcard(self, canvas) -> None:
         card = self.qr_wall.current
         mat = self._get_qr_matrix(card["payload"])
-        accent = MODE_MAP["qrcard"].color
         if canvas is not None and HAS_MAIX:
-            # 左侧高对比白底二维码卡片（严守静区保障秒解）
+            # 左侧柔象牙纸白二维码托盘（防眩光且秒解，去刺眼亮绿粗边）
             box_x, box_y, box_s = 36, 72, 296
-            draw_rounded_rect(canvas, box_x, box_y, box_s, box_s, 14, fill=(255, 255, 255), border=accent, border_thickness=3)
+            inner = draw_qr_plate(canvas, box_x, box_y, box_s, box_s, radius=10, pad=12, border=THEME["border"])
             n = len(mat)
-            quiet = 22
-            cell = max(2, (box_s - quiet * 2) // max(1, n))
+            quiet = 12
+            cell = max(2, (inner.w - quiet * 2) // max(1, n))
             draw_size = cell * n
-            ox = box_x + (box_s - draw_size) // 2
-            oy = box_y + (box_s - draw_size) // 2
-            black = make_color((0, 0, 0))
+            ox = inner.x + (inner.w - draw_size) // 2
+            oy = inner.y + (inner.h - draw_size) // 2
+            black = make_color(THEME["bg"])
             for r_i, row in enumerate(mat):
                 py = oy + r_i * cell
                 for c_i, val in enumerate(row):
                     if val:
                         canvas.draw_rect(ox + c_i * cell, py, cell, cell, color=black, thickness=-1)
 
-            draw_rounded_rect(canvas, 356, 72, 266, 296, 16, fill=THEME["surface"], border=THEME["border"], border_thickness=1)
-            draw_pill(canvas, 374, 92, 138, 26, f"名片 {self.qr_wall.index + 1}/{len(self.qr_wall.cards)}", fill=THEME["surface_alt"], border=accent, fg=accent, scale=0.62)
-            _t(canvas, 374, 136, _clip1(card["title"], 16.0), THEME["text"], scale=0.88)
-            _t(canvas, 374, 178, _clip1(card["subtitle"], 24.0), THEME["muted"], scale=0.64)
+            draw_panel(canvas, 356, 72, 266, 296, radius=10, accent_bar=BUBBLE_ACCENT)
+            _t(canvas, 376, 94, f"{self.qr_wall.index + 1:02d} / {len(self.qr_wall.cards):02d}", THEME["muted"], scale=0.72)
+            _t(canvas, 376, 130, _clip1(card["title"], 16.0), THEME["text"], scale=0.88)
+            _t(canvas, 376, 168, _clip1(card["subtitle"], 24.0), THEME["muted"], scale=0.64)
+            canvas.draw_line(376, 204, 602, 204, color=make_color(THEME["border_soft"]), thickness=1)
             for idx, ln in enumerate(wrap_text(card["payload"], max_cols=28.0, max_lines=3)):
-                _t(canvas, 374, 224 + idx * 24, ln, (56, 189, 248), scale=0.60)
-            _t(canvas, 374, 326, "手机扫码秒进泡泡工坊", accent, scale=0.68)
+                _t(canvas, 376, 222 + idx * 22, ln, THEME["text"], scale=0.60)
+            _t(canvas, 376, 326, "手机扫码直达泡泡工坊", BUBBLE_ACCENT, scale=0.68)
 
         self._btn_rects = layout_bottom_bar(
             [("首页", "hub"), ("切换名片码", "next"), ("痛屏吧唧", "mode:badge"), ("电子嘴替", "mode:mouthpiece"), ("退出", "quit")],
@@ -1334,7 +1435,7 @@ class PineBubbleApp:
         if self.mode == "cam_thermal":
             fx_rgb, info = fx_thermal(rgb_small)
             self._last_thermal_info = info
-            tag = f"热像指 中心 {info['center_idx']} · 峰 {info['hot_idx']}"
+            tag = f"热成像 · 中心 {info['center_idx']}°C · 峰值 {info['hot_idx']}°C"
         elif self.mode == "cam_matrix":
             fx_rgb = fx_matrix(rgb_small, tick=now)
             tag = "MATRIX 绿磷实时字符流"
@@ -1355,20 +1456,38 @@ class PineBubbleApp:
             mimg = _rgb_to_maix_image(scaled)
             if mimg is not None:
                 canvas.draw_image(vx, vy, mimg)
-            accent = MODE_MAP[self.mode].color
-            draw_rounded_rect(canvas, vx, vy, vw, vh, 12, fill=None, border=accent, border_thickness=2)
-            draw_pill(canvas, vx + 12, vy + 10, 276, 28, tag, fill=(10, 14, 22), border=accent, fg=THEME["text"], dot_rgb=accent, scale=0.64)
+            # 贴边 4px 暗底内框干净裁剪四角（修复白三角漏边，砍掉刺眼橙粗框）
+            bg_c = make_color(THEME["bg"])
+            canvas.draw_rect(vx, vy, vw, 4, color=bg_c, thickness=-1)
+            canvas.draw_rect(vx, vy + vh - 4, vw, 4, color=bg_c, thickness=-1)
+            canvas.draw_rect(vx, vy, 4, vh, color=bg_c, thickness=-1)
+            canvas.draw_rect(vx + vw - 4, vy, 4, vh, color=bg_c, thickness=-1)
+            canvas.draw_rect(vx + 4, vy + 4, vw - 8, vh - 8, color=make_color(THEME["border"]), thickness=1)
+            draw_pill(canvas, vx + 14, vy + 12, 296, 26, tag, fill=THEME["surface"], border=None, fg=THEME["text"], dot_rgb=BUBBLE_ACCENT, scale=0.62, radius=6)
             if self.mode == "cam_thermal" and self._last_thermal_info:
                 hx, hy = self._last_thermal_info["hot_xy"]
-                sx = max(vx + 20, min(vx + vw - 20, vx + int(hx * vw / 320)))
-                sy = max(vy + 20, min(vy + vh - 20, vy + int(hy * vh / 240)))
-                canvas.draw_circle(sx, sy, 12, color=make_color((254, 240, 138)), thickness=2)
-                canvas.draw_line(sx - 18, sy, sx + 18, sy, color=make_color((254, 240, 138)), thickness=1)
-                canvas.draw_line(sx, sy - 18, sx, sy + 18, color=make_color((254, 240, 138)), thickness=1)
-                # 中心十字准星
+                sx = max(vx + 22, min(vx + vw - 36, vx + int(hx * vw / 320)))
+                sy = max(vy + 22, min(vy + vh - 22, vy + int(hy * vh / 240)))
+                canvas.draw_circle(sx, sy, 12, color=make_color(THEME["bg"]), thickness=3)
+                canvas.draw_circle(sx, sy, 11, color=make_color((248, 224, 120)), thickness=1)
+                canvas.draw_line(sx - 16, sy, sx + 16, sy, color=make_color((248, 224, 120)), thickness=1)
+                canvas.draw_line(sx, sy - 16, sx, sy + 16, color=make_color((248, 224, 120)), thickness=1)
+                # 右侧 8px 宽纵向伪彩温标尺
+                bar_x, bar_y, bar_h = vx + vw - 22, vy + 52, vh - 104
+                canvas.draw_rect(bar_x - 2, bar_y - 2, 12, bar_h + 4, color=make_color(THEME["bg"]), thickness=-1)
+                for seg in range(16):
+                    frac = 1.0 - seg / 15.0
+                    val = int(frac * 255)
+                    lut_r = min(255, int(val * 1.45))
+                    lut_g = int(max(0, (val - 90) * 1.5))
+                    lut_b = int(max(0, (140 - val) * 1.15))
+                    sy0 = bar_y + int(seg * bar_h / 16)
+                    sh0 = max(2, int(bar_h / 16) + 1)
+                    canvas.draw_rect(bar_x, sy0, 8, sh0, color=make_color((lut_r, lut_g, lut_b)), thickness=-1)
+                # 中心精密十字准星
                 cx, cy = vx + vw // 2, vy + vh // 2
-                canvas.draw_line(cx - 14, cy, cx + 14, cy, color=make_color((255, 255, 255)), thickness=1)
-                canvas.draw_line(cx, cy - 14, cx, cy + 14, color=make_color((255, 255, 255)), thickness=1)
+                canvas.draw_line(cx - 12, cy, cx + 12, cy, color=make_color(THEME["text"]), thickness=1)
+                canvas.draw_line(cx, cy - 12, cx, cy + 12, color=make_color(THEME["text"]), thickness=1)
 
         if self.mode == "cam_cyber":
             self._btn_rects = layout_bottom_bar(
@@ -1383,34 +1502,51 @@ class PineBubbleApp:
 
     def _render_hud_horizon(self, canvas, roll_deg: float, pitch_deg: float, acc_g: float) -> None:
         cx, cy, r = 200, 228, 152
-        hud_green = MODE_MAP["hud_horizon"].color
+        hud_green = (58, 196, 136)
         if canvas is not None and HAS_MAIX:
             _draw_bubble_shell(canvas, cx, cy, r, hud_green)
+            # 外圈 12 方向精密短刻度线
+            for i in range(12):
+                ang = math.radians(i * 30 - 90)
+                r0 = r - 18 if i % 3 == 0 else r - 12
+                canvas.draw_line(
+                    int(cx + math.cos(ang) * r0), int(cy + math.sin(ang) * r0),
+                    int(cx + math.cos(ang) * (r - 6)), int(cy + math.sin(ang) * (r - 6)),
+                    color=make_color(THEME["muted"] if i % 3 else hud_green),
+                    thickness=2 if i % 3 == 0 else 1,
+                )
             rad = math.radians(-roll_deg)
             cos_r, sin_r = math.cos(rad), math.sin(rad)
             p_off = max(-80.0, min(80.0, pitch_deg * 2.4))
-            # 主人工地平线与 ±10°/±20° 俯仰梯尺
             for deg_step in (-20, -10, 0, 10, 20):
-                half = 112 if deg_step == 0 else (56 if abs(deg_step) == 10 else 36)
+                half = 108 if deg_step == 0 else (52 if abs(deg_step) == 10 else 34)
                 dy = p_off - deg_step * 2.4
                 x1 = int(cx - half * cos_r - dy * sin_r)
                 y1 = int(cy - half * sin_r + dy * cos_r)
                 x2 = int(cx + half * cos_r - dy * sin_r)
                 y2 = int(cy + half * sin_r + dy * cos_r)
-                canvas.draw_line(x1, y1, x2, y2, color=make_color(hud_green), thickness=3 if deg_step == 0 else 1)
-            # 固定机头 W 形准星
-            canvas.draw_line(cx - 26, cy, cx - 8, cy, color=make_color((250, 204, 21)), thickness=3)
-            canvas.draw_line(cx + 8, cy, cx + 26, cy, color=make_color((250, 204, 21)), thickness=3)
-            canvas.draw_circle(cx, cy, 4, color=make_color((250, 204, 21)), thickness=-1)
+                canvas.draw_line(x1, y1, x2, y2, color=make_color(hud_green), thickness=2 if deg_step == 0 else 1)
+            canvas.draw_line(cx - 24, cy, cx - 8, cy, color=make_color(THEME["warn"]), thickness=2)
+            canvas.draw_line(cx + 8, cy, cx + 24, cy, color=make_color(THEME["warn"]), thickness=2)
+            canvas.draw_circle(cx, cy, 3, color=make_color(THEME["warn"]), thickness=-1)
 
-            draw_rounded_rect(canvas, 376, 66, 250, 326, 16, fill=THEME["surface"], border=THEME["border"], border_thickness=1)
-            _t(canvas, 394, 88, "战斗机 6 轴 HUD", hud_green, scale=0.88)
-            _t(canvas, 394, 136, f"横滚 ROLL ：{roll_deg:+6.1f}°", THEME["text"], scale=0.80)
-            _t(canvas, 394, 178, f"俯仰 PITCH：{pitch_deg:+6.1f}°", THEME["text"], scale=0.80)
-            _t(canvas, 394, 220, f"过载 G 值 ：{acc_g:5.2f} G", (250, 204, 21), scale=0.80)
+            draw_panel(canvas, 376, 66, 250, 326, radius=10, accent_bar=hud_green)
+            _t(canvas, 396, 88, "姿态地平仪 · 6 轴", THEME["text"], scale=0.84)
+            canvas.draw_line(396, 120, 606, 120, color=make_color(THEME["border_soft"]), thickness=1)
+            for idx, (lbl, val, col) in enumerate((
+                ("横滚 ROLL", f"{roll_deg:+6.1f}°", THEME["text"]),
+                ("俯仰 PITCH", f"{pitch_deg:+6.1f}°", THEME["text"]),
+                ("过载 G 值", f"{acc_g:5.2f} G", THEME["warn"]),
+            )):
+                ry = 140 + idx * 42
+                _t(canvas, 396, ry, lbl, THEME["muted"], scale=0.72)
+                _t(canvas, 514, ry, val, col, scale=0.78)
             level_ok = abs(roll_deg) < 2.5 and abs(pitch_deg) < 5.0
-            draw_pill(canvas, 394, 272, 180, 32, "机身水平锁定" if level_ok else "倾角实时追踪", fill=THEME["surface_alt"], border=hud_green if level_ok else THEME["warn"], fg=hud_green if level_ok else THEME["warn"], scale=0.70)
-            _t(canvas, 394, 328, "LSM6DSOW 直驱零延迟", THEME["muted"], scale=0.64)
+            canvas.draw_line(396, 272, 606, 272, color=make_color(THEME["border_soft"]), thickness=1)
+            st_col = hud_green if level_ok else THEME["warn"]
+            canvas.draw_rect(396, 294, 3, 14, color=make_color(st_col), thickness=-1)
+            _t(canvas, 408, 292, "机身水平已锁定" if level_ok else "倾角实时追踪中", st_col, scale=0.70)
+            _t(canvas, 396, 330, "LSM6DSOW 直驱零延迟", THEME["muted"], scale=0.62)
 
         self._btn_rects = layout_bottom_bar(
             [("首页", "hub"), ("热成像", "mode:cam_thermal"), ("体感打砖", "mode:game_breakout"), ("陨石躲避", "mode:game_dodge"), ("退出", "quit")],
@@ -1449,31 +1585,42 @@ class PineBubbleApp:
 
     def _render_muyu(self, canvas) -> None:
         cx, cy, r = 200, 228, 152
-        accent = MODE_MAP["muyu"].color
+        accent = THEME["warn"]
         if canvas is not None and HAS_MAIX:
             _draw_bubble_shell(canvas, cx, cy, r, accent)
-            sc = 1.0 - self.muyu.scale_bounce * 0.12
-            mr = int(76 * sc)
-            # 赛博发光木鱼主轮廓
-            canvas.draw_circle(cx, cy + 16, mr, color=make_color((120, 74, 18)), thickness=-1)
-            canvas.draw_circle(cx, cy + 16, mr, color=make_color(accent), thickness=4)
-            canvas.draw_circle(cx, cy + 16, max(12, mr - 18), color=make_color((74, 44, 12)), thickness=-1)
-            canvas.draw_line(cx - mr + 14, cy + 16, cx + mr - 14, cy + 16, color=make_color((14, 19, 29)), thickness=8)
-            canvas.draw_circle(cx + mr - 26, cy + 16, 10, color=make_color((14, 19, 29)), thickness=-1)
-            # 敲击木槌动态下压
-            stick_dy = int(self.muyu.scale_bounce * 26)
-            canvas.draw_line(cx + 22, cy - 86 + stick_dy, cx + 88, cy - 118 + stick_dy, color=make_color((251, 191, 36)), thickness=6)
-            canvas.draw_circle(cx + 16, cy - 82 + stick_dy, 14, color=make_color((254, 240, 138)), thickness=-1)
+            # 敲击时外扩的双层声波涟漪
+            if self.muyu.scale_bounce > 0.04:
+                rip_r1 = int(84 + (1.0 - self.muyu.scale_bounce) * 34)
+                rip_r2 = rip_r1 + 16
+                canvas.draw_circle(cx, cy + 12, rip_r1, color=make_color(soft_border(accent, 0.55)), thickness=1)
+                if rip_r2 < r - 8:
+                    canvas.draw_circle(cx, cy + 12, rip_r2, color=make_color(soft_border(accent, 0.25)), thickness=1)
+            sc = 1.0 - self.muyu.scale_bounce * 0.10
+            mr = int(68 * sc)
+            # 沉稳木鱼剪影
+            canvas.draw_circle(cx, cy + 14, mr, color=make_color((58, 42, 24)), thickness=-1)
+            canvas.draw_circle(cx, cy + 14, mr, color=make_color(accent), thickness=2)
+            canvas.draw_line(cx - mr + 16, cy + 14, cx + mr - 16, cy + 14, color=make_color(THEME["bg"]), thickness=6)
+            canvas.draw_circle(cx + mr - 24, cy + 14, 7, color=make_color(THEME["bg"]), thickness=-1)
+            stick_dy = int(self.muyu.scale_bounce * 24)
+            canvas.draw_line(cx + 22, cy - 82 + stick_dy, cx + 82, cy - 112 + stick_dy, color=make_color(accent), thickness=4)
+            canvas.draw_circle(cx + 16, cy - 78 + stick_dy, 10, color=make_color(THEME["text"]), thickness=-1)
             for f in self.muyu.floats:
-                _t(canvas, int(cx + f.x - 42), int(cy + f.y), f.text, (254, 240, 138) if f.crit else accent, scale=0.92 if f.crit else 0.78)
+                _t(canvas, int(cx + f.x - 42), int(cy + f.y), f.text, THEME["warn"] if f.crit else THEME["text"], scale=0.90 if f.crit else 0.76)
 
-            draw_rounded_rect(canvas, 376, 66, 250, 326, 16, fill=THEME["surface"], border=THEME["border"], border_thickness=1)
-            _t(canvas, 394, 88, "赛博电子木鱼", accent, scale=0.90)
-            _t(canvas, 394, 136, f"{self.muyu.merit}", (254, 240, 138), scale=2.1)
-            _t(canvas, 394, 212, f"累计功德 · 连击 {self.muyu.combo}x", THEME["muted"], scale=0.72)
-            _t(canvas, 394, 254, "每 5 连击触发金光暴击!", accent, scale=0.68)
-            _t(canvas, 394, 286, "• 点屏 / 按[Fn] / 摇机敲击", THEME["muted"], scale=0.64)
-            _t(canvas, 394, 314, f"• 自动挂机：{'开启中' if self.muyu.auto_tap else '已关闭'}", THEME["ok"] if self.muyu.auto_tap else THEME["muted"], scale=0.64)
+            draw_panel(canvas, 376, 66, 250, 326, radius=10, accent_bar=accent)
+            _t(canvas, 396, 86, "电子木鱼仪表", THEME["text"], scale=0.84)
+            # 精密等宽 4 位数字仪表盘（水平居中）
+            draw_rounded_rect(canvas, 396, 126, 210, 74, 8, fill=THEME["inset"], border=THEME["border_soft"], border_thickness=1)
+            from pinecore.ui import _measure_text as _ui_measure
+            merit_txt = f"{self.muyu.merit:04d}"
+            mw, mh = _ui_measure(merit_txt, 1.95)
+            _t(canvas, 396 + max(8, (210 - mw) // 2), 126 + max(8, (74 - mh) // 2), merit_txt, accent, scale=1.95)
+            _t(canvas, 396, 212, f"累计功德 · 连击 {self.muyu.combo}x", THEME["muted"], scale=0.70)
+            canvas.draw_line(396, 246, 606, 246, color=make_color(THEME["border_soft"]), thickness=1)
+            _t(canvas, 396, 264, "每 5 连击触发金光暴击", THEME["text"], scale=0.66)
+            _t(canvas, 396, 294, "点屏 / 按[Fn] / 轻摇敲击", THEME["muted"], scale=0.62)
+            _t(canvas, 396, 322, f"自动挂机：{'开启中' if self.muyu.auto_tap else '已关闭'}", THEME["ok"] if self.muyu.auto_tap else THEME["muted"], scale=0.62)
 
         self._btn_rects = layout_bottom_bar(
             [("首页", "hub"), ("敲木鱼 +1", "muyu_hit"), ("自动挂机", "muyu_auto"), ("吃啥转盘", "mode:food_wheel"), ("退出", "quit")],
@@ -1482,7 +1629,7 @@ class PineBubbleApp:
 
     def _render_food_wheel(self, canvas) -> None:
         cx, cy, r = 200, 228, 152
-        accent = MODE_MAP["food_wheel"].color
+        accent = BUBBLE_ACCENT
         opts = self.wheel.options
         n = len(opts)
         if canvas is not None and HAS_MAIX:
@@ -1491,25 +1638,36 @@ class PineBubbleApp:
             for i, name in enumerate(opts):
                 a_sep = math.radians(self.wheel.angle_deg + i * step - 90)
                 a_mid = math.radians(self.wheel.angle_deg + (i + 0.5) * step - 90)
+                is_sel = name == self.wheel.selected
                 col = WHEEL_PALETTE[i % len(WHEEL_PALETTE)]
-                canvas.draw_line(cx, cy, int(cx + math.cos(a_sep) * (r - 8)), int(cy + math.sin(a_sep) * (r - 8)), color=make_color(THEME["border"]), thickness=2)
-                lx = int(cx + math.cos(a_mid) * (r - 58))
-                ly = int(cy + math.sin(a_mid) * (r - 58))
-                canvas.draw_circle(int(cx + math.cos(a_mid) * (r - 20)), int(cy + math.sin(a_mid) * (r - 20)), 7, color=make_color(col), thickness=-1)
-                _t(canvas, lx - 22, ly - 8, name[:4], col if name == self.wheel.selected else THEME["text"], scale=0.62)
-            # 顶部 12 点醒目三角指针
-            canvas.draw_circle(cx, cy, 22, color=make_color(accent), thickness=-1)
-            canvas.draw_line(cx - 12, cy - r - 6, cx + 12, cy - r - 6, color=make_color((254, 240, 138)), thickness=4)
-            canvas.draw_line(cx - 12, cy - r - 6, cx, cy - r + 16, color=make_color((254, 240, 138)), thickness=4)
-            canvas.draw_line(cx + 12, cy - r - 6, cx, cy - r + 16, color=make_color((254, 240, 138)), thickness=4)
+                canvas.draw_line(cx, cy, int(cx + math.cos(a_sep) * (r - 8)), int(cy + math.sin(a_sep) * (r - 8)), color=make_color(THEME["border_soft"]), thickness=1)
+                lx = int(cx + math.cos(a_mid) * (r - 64))
+                ly = int(cy + math.sin(a_mid) * (r - 64))
+                # 选中项用 76×22px 圆角暗紫胶囊完整包裹四字，消除首尾探出圆边
+                if is_sel:
+                    draw_rounded_rect(canvas, lx - 38, ly - 11, 76, 22, 6, fill=soft_surface(accent, 0.30))
+                canvas.draw_circle(int(cx + math.cos(a_mid) * (r - 18)), int(cy + math.sin(a_mid) * (r - 18)), 6 if is_sel else 4, color=make_color(accent if is_sel else col), thickness=-1)
+                from pinecore.ui import _measure_text as _ui_measure
+                w_lbl = name[:4]
+                w_sc = 0.62 if is_sel else 0.58
+                wlw, wlh = _ui_measure(w_lbl, w_sc)
+                _t(canvas, lx - wlw // 2, ly - wlh // 2 + 1, w_lbl, THEME["text"] if is_sel else THEME["muted"], scale=w_sc)
+            canvas.draw_circle(cx, cy, 18, color=make_color(THEME["surface_alt"]), thickness=-1)
+            canvas.draw_circle(cx, cy, 18, color=make_color(accent), thickness=2)
+            canvas.draw_line(cx - 10, cy - r - 6, cx + 10, cy - r - 6, color=make_color(THEME["warn"]), thickness=3)
+            canvas.draw_line(cx - 10, cy - r - 6, cx, cy - r + 12, color=make_color(THEME["warn"]), thickness=3)
+            canvas.draw_line(cx + 10, cy - r - 6, cx, cy - r + 12, color=make_color(THEME["warn"]), thickness=3)
 
-            draw_rounded_rect(canvas, 376, 66, 250, 326, 16, fill=THEME["surface"], border=THEME["border"], border_thickness=1)
-            _t(canvas, 394, 88, "今天吃什么 · 摇签盘", accent, scale=0.84)
-            _t(canvas, 394, 134, "天选干饭结果：", THEME["muted"], scale=0.70)
-            _t(canvas, 394, 174, self.wheel.selected, (254, 240, 138), scale=1.35)
-            _t(canvas, 394, 246, "状态：" + ("高速旋转中…" if self.wheel.spinning else "已定音！"), THEME["ok"] if not self.wheel.spinning else accent, scale=0.72)
-            _t(canvas, 394, 286, "• 点屏 / 按[Fn] / 摇机开转", THEME["muted"], scale=0.64)
-            _t(canvas, 394, 314, f"• 改菜单：{self.lan_ip}:{self.web_port}", (56, 189, 248), scale=0.62)
+            draw_panel(canvas, 376, 66, 250, 326, radius=10, accent_bar=accent)
+            _t(canvas, 396, 86, "今天吃什么 · 摇签盘", THEME["text"], scale=0.82)
+            _t(canvas, 396, 132, "天选结果", THEME["muted"], scale=0.66)
+            _t(canvas, 396, 166, _clip1(self.wheel.selected, 8.0), THEME["text"], scale=1.35)
+            canvas.draw_line(396, 228, 606, 228, color=make_color(THEME["border_soft"]), thickness=1)
+            st_col = accent if self.wheel.spinning else THEME["ok"]
+            canvas.draw_rect(396, 252, 3, 14, color=make_color(st_col), thickness=-1)
+            _t(canvas, 408, 250, "高速旋转中…" if self.wheel.spinning else "已定音", st_col, scale=0.72)
+            _t(canvas, 396, 290, "点屏 / 按[Fn] / 轻摇开转", THEME["muted"], scale=0.62)
+            _t(canvas, 396, 318, f"工坊改菜单：{self.lan_ip}:{self.web_port}", THEME["muted"], scale=0.60)
 
         self._btn_rects = layout_bottom_bar(
             [("首页", "hub"), ("开转!", "wheel_spin"), ("扫码改菜单", "mode:qrcard"), ("电子木鱼", "mode:muyu"), ("退出", "quit")],

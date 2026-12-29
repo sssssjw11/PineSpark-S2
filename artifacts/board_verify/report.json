@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at": "2026-12-25T22:18:33+08:00",
+  "generated_at": "2026-12-29T14:05:01+08:00",
   "target_board": "192.168.31.108 (maixcam2-943c, Linux 4.19.125 aarch64, Python 3.13.2, MaixPy 4.12.6)",
   "backups": {
     "dir": "/root/pinespark_backup",
@@ -17,8 +17,16 @@
       "pinea-tool-server.service"
     ],
     "stale_busy_lock_removed_pid": 56900,
-    "mem_before": { "used_mib": 131, "free_mib": 51, "available_mib": 303 },
-    "mem_after_pause": { "used_mib": 104, "free_mib": 76, "available_mib": 331 }
+    "mem_before": {
+      "used_mib": 131,
+      "free_mib": 51,
+      "available_mib": 303
+    },
+    "mem_after_pause": {
+      "used_mib": 104,
+      "free_mib": 76,
+      "available_mib": 331
+    }
   },
   "firmware_usb_hid_fix": {
     "usb_gadget_patch": "/opt/scripts/usb-gadget.sh:270 (hid.GS0 report_length 6 -> 8; hid.GS2 kept at 6)",
@@ -32,18 +40,36 @@
     "service_restarted": "usb-gadget.service (active running, zero dwc3 endpoint errors in dmesg)",
     "dwc3_ep_num": 16,
     "hidg_mapping_actual": {
-      "hid.GS0_keyboard": { "dev": "239:0", "node": "/dev/hidg0", "report_length": 8 },
-      "hid.GS2_touchpad": { "dev": "239:1", "node": "/dev/hidg1", "report_length": 6 }
+      "hid.GS0_keyboard": {
+        "dev": "239:0",
+        "node": "/dev/hidg0",
+        "report_length": 8
+      },
+      "hid.GS2_touchpad": {
+        "dev": "239:1",
+        "node": "/dev/hidg1",
+        "report_length": 6
+      }
     }
   },
   "checks": {
-    "1_busy_lock": { "ok": true, "path": "/maixapp/modelbest/run/busy", "acquire_write_release_delete": true },
+    "1_busy_lock": {
+      "ok": true,
+      "path": "/maixapp/modelbest/run/busy",
+      "acquire_write_release_delete": true
+    },
     "2_imu_lsm6dsow": {
       "ok": true,
       "device_id": "0x6c",
       "raw_acc_unit_measured": "m/s^2 (norm 9.604~9.691)",
-      "fixed_in_pinecore_acc_norm_g": [0.981, 0.987],
-      "sample_rpy_deg_after_warmup": [91.6, 2.15],
+      "fixed_in_pinecore_acc_norm_g": [
+        0.981,
+        0.987
+      ],
+      "sample_rpy_deg_after_warmup": [
+        91.6,
+        2.15
+      ],
       "cold_start_fix": "Added _warmup_native_filter(steps=30, kp=25.0, ki=0.0) in ImuTracker.open() to eliminate ~4s gimbal-lock flip (-88/-53 -> +91/+2) on vertical stand.",
       "note": "Fixed ImuTracker.read() to divide native LSM6DSOW acc by 9.80665 and warmed up MahonyAHRS on open()."
     },
@@ -70,14 +96,25 @@
       "ok": true,
       "model": "/root/models/yolo26n_depth_640x480.mud (vnpu)",
       "fps": 9.33,
-      "input_size": [640, 480],
-      "depth_shape": [1, 1, 480, 640],
+      "input_size": [
+        640,
+        480
+      ],
+      "depth_shape": [
+        1,
+        1,
+        480,
+        640
+      ],
       "dual_buff_none_frames": 1,
       "valid_frames": "15/16",
       "nonzero_grid_samples": "135/135",
       "nan_count": 0,
       "real_close_scene_m": 0.864,
-      "synthetic_corridor_range_m": [1.7281, 7.2006],
+      "synthetic_corridor_range_m": [
+        1.7281,
+        7.2006
+      ],
       "synthetic_corridor_unique_bins": 58,
       "mem_loaded_os_avail_mb": 315.2,
       "cmm_used_mb": 102
@@ -96,7 +133,10 @@
         "far_wall_topleft_mean": 0.2845,
         "near_speaker_right_mid_mean": 3.4584,
         "speaker_bottom_front_mean": 3.6111,
-        "raw_range": [0.1971, 3.9871],
+        "raw_range": [
+          0.1971,
+          3.9871
+        ],
         "note": "Raw tensor values are inverse depth/disparity (near > far by >12x). Note CMap.GREYS renders smaller values brighter."
       },
       "mem_both_os_avail_mb": 317.7,
@@ -107,7 +147,10 @@
       "hand_landmarks": {
         "ok": true,
         "infer_ms": 5.7,
-        "input_size": [192, 192],
+        "input_size": [
+          192,
+          192
+        ],
         "init_signature": "HandLandmarks(model='') (NO dual_buff kwarg; fixed apps/pinesight/main.py)",
         "mem_os_avail_mb": 314.9,
         "cmm_used_mb": 90
@@ -124,7 +167,12 @@
         "model": "/root/models/yolo-world_4_class.mud",
         "text_feature": "/root/models/yolo-world_4_class_person.bin",
         "labels_file": "/root/models/yolo-world_4_class_person.txt",
-        "labels": ["person", "bicycle", "car", "motorcycle"],
+        "labels": [
+          "person",
+          "bicycle",
+          "car",
+          "motorcycle"
+        ],
         "infer_ms": 6.0,
         "mem_os_avail_mb": 313.1,
         "cmm_used_mb": 122,
@@ -167,20 +215,126 @@
     },
     "10_app_smoke_and_screenshots": {
       "ok": true,
-      "pinedeck": { "exit_code": 0, "fps": 8.5, "port_used": 18792, "auto_fallback_verified": true, "note": "No --port CLI arg; auto-detected 18782 busy (pinea-toast-server.service) and fell back cleanly to 18792 with Toast", "screenshot": "pinedeck.png", "visual_check": "pass (deep graphite rounded UI, [Fn] always visible, outline DEMO pill, 4-step progress unobstructed, KV rows, KVM/Touch modes verified separately)" },
-      "pinedeck_extra_modes": { "kvm_fix_fps": 8.9, "lumi_touch_fps": 9.6, "visual_check": "pass (full ipconfig/flushdns & ping commands, full (0.72,0.68) touch coords, risk stripes visible)" },
-      "pinesight": { "exit_code": 0, "fps": 12.0, "view": "hud", "screenshot": "pinesight.png", "visual_check": "pass (live camera + centered 5-zone L-corners inset=5 + dark distance pills + 3-segment TTC gauge + non-redundant 深度在线 tag)" },
-      "pinesight_depth": { "exit_code": 0, "fps": 9.8, "view": "depth", "screenshot": "pinesight_depth.png", "visual_check": "pass (16x8 pseudocolor depth heatmap + near-to-far legend + centered 5-zone badges)" },
-      "pinesight_extra_modes": { "hand_guide_fps": 11.1, "odradek_fps": 9.3, "cloud_qa_fps": 12.8, "visual_check": "pass (mode-aware top bar 已锁定/问答就绪, single-line full Cloud QA prompt, 声卡已让出 badge)" },
-      "pinelens": { "exit_code": 0, "fps": 9.5, "screenshot": "pinelens.png", "visual_check": "pass (Leica amber theme, bracketed 留白 badge, 景深:开 label, precision horizon ruler + ±2° slot, vertical Pitch sweet-zone gauge, 4 guard lamps)" },
-      "pinesketch_ui": { "exit_code": 0, "fps": 13.9, "screenshot": "pinesketch_ui.png", "visual_check": "pass (all 4 control label pills unobstructed, toast anchored at y=310)" },
-      "pinesketch_sandbox": { "exit_code": 0, "fps": 13.3, "speedup_vs_prev": "13.3x (1.0 -> 13.3 FPS)", "screenshot": "pinesketch_sandbox.png", "visual_check": "pass (clean upper UI buttons without ghost green lines, cached surface segments on lower playfield only, mecha runner + jump trail + breathing GOAL star)" },
-      "pinesketch_gaze": { "exit_code": 0, "fps": 9.6, "screenshot": "pinesketch_gaze.png", "visual_check": "pass (dual-ring reticle + 16-bar lip energy meter with dark tracks & 阈值 line + full unclipped status)" },
-      "pinelink": { "exit_code": 0, "fps": 9.5, "hud_fps": 9.2, "port_used": 18785, "web_port": 8785, "engine": "auto", "scenario": "pickup", "state": "confirm_required", "screenshot": "pinelink.png", "visual_check": "pass (electric violet deep-graphite HUD, 3-step bar, unclipped 发取件码 4-2-8819 给家人 & 余49.5G · BT在线(0) · HID走USB, 云盘码 button)" },
-      "pinelink_skydrive": { "exit_code": 0, "fps": 8.7, "hud_fps": 8.8, "port_used": 18785, "web_port": 8785, "view": "skydrive", "qr_decoded_from_screenshot": "http://192.168.31.108:8785", "web_api_status_ok": true, "disk_free_gb": 49.5, "screenshot": "pinelink_skydrive.png", "visual_check": "pass (pure-Python native QR card decoded full-frame by cv2.QRCodeDetector, 50GB SkyDrive quota bar, zero overlap)" },
-      "pinelink_hid": { "exit_code": 0, "fps": 9.3, "hud_fps": 9.1, "port_used": 18785, "engine": "hid", "scenario": "taobao", "state": "review", "visual_check": "pass (HID免驱 / 待执行 pills, mixed [ADB]+[HID] step tags, violet 立即执行 CTA)" },
-      "pinedive_guide": { "exit_code": 0, "fps": 10.0, "hud_fps": 10.1, "port_used": 18786, "web_port": 8786, "mode": "guide", "demo": "guide_renew", "state": "guiding", "web_api_status_ok": true, "screenshot": "pinedive_guide.png", "visual_check": "pass (neon orange Freefall HUD, yellow click-through arrow & double circle ink overlay on SIM phone, 3-stage Decider->Planner->Action, 4 streaming DSL rows)" },
-      "pinedive_privacy": { "exit_code": 0, "fps": 10.6, "hud_fps": 10.7, "port_used": 18786, "web_port": 8786, "mode": "background", "demo": "privacy_guard", "state": "awaiting_confirm", "privacy_redactions": 2, "screenshot": "pinedive_privacy.png", "visual_check": "pass (盾:2 green pill, bank account & PIN fields solid black MASKED with red border, yellow 确认放行 CTA)" },
+      "pinedeck": {
+        "exit_code": 0,
+        "fps": 8.5,
+        "port_used": 18792,
+        "auto_fallback_verified": true,
+        "note": "No --port CLI arg; auto-detected 18782 busy (pinea-toast-server.service) and fell back cleanly to 18792 with Toast",
+        "screenshot": "pinedeck.png",
+        "visual_check": "pass (deep graphite rounded UI, [Fn] always visible, outline DEMO pill, 4-step progress unobstructed, KV rows, KVM/Touch modes verified separately)"
+      },
+      "pinedeck_extra_modes": {
+        "kvm_fix_fps": 8.9,
+        "lumi_touch_fps": 9.6,
+        "visual_check": "pass (full ipconfig/flushdns & ping commands, full (0.72,0.68) touch coords, risk stripes visible)"
+      },
+      "pinesight": {
+        "exit_code": 0,
+        "fps": 12.0,
+        "view": "hud",
+        "screenshot": "pinesight.png",
+        "visual_check": "pass (live camera + centered 5-zone L-corners inset=5 + dark distance pills + 3-segment TTC gauge + non-redundant 深度在线 tag)"
+      },
+      "pinesight_depth": {
+        "exit_code": 0,
+        "fps": 9.8,
+        "view": "depth",
+        "screenshot": "pinesight_depth.png",
+        "visual_check": "pass (16x8 pseudocolor depth heatmap + near-to-far legend + centered 5-zone badges)"
+      },
+      "pinesight_extra_modes": {
+        "hand_guide_fps": 11.1,
+        "odradek_fps": 9.3,
+        "cloud_qa_fps": 12.8,
+        "visual_check": "pass (mode-aware top bar 已锁定/问答就绪, single-line full Cloud QA prompt, 声卡已让出 badge)"
+      },
+      "pinelens": {
+        "exit_code": 0,
+        "fps": 9.5,
+        "screenshot": "pinelens.png",
+        "visual_check": "pass (Leica amber theme, bracketed 留白 badge, 景深:开 label, precision horizon ruler + ±2° slot, vertical Pitch sweet-zone gauge, 4 guard lamps)"
+      },
+      "pinesketch_ui": {
+        "exit_code": 0,
+        "fps": 13.9,
+        "screenshot": "pinesketch_ui.png",
+        "visual_check": "pass (all 4 control label pills unobstructed, toast anchored at y=310)"
+      },
+      "pinesketch_sandbox": {
+        "exit_code": 0,
+        "fps": 13.3,
+        "speedup_vs_prev": "13.3x (1.0 -> 13.3 FPS)",
+        "screenshot": "pinesketch_sandbox.png",
+        "visual_check": "pass (clean upper UI buttons without ghost green lines, cached surface segments on lower playfield only, mecha runner + jump trail + breathing GOAL star)"
+      },
+      "pinesketch_gaze": {
+        "exit_code": 0,
+        "fps": 9.6,
+        "screenshot": "pinesketch_gaze.png",
+        "visual_check": "pass (dual-ring reticle + 16-bar lip energy meter with dark tracks & 阈值 line + full unclipped status)"
+      },
+      "pinelink": {
+        "exit_code": 0,
+        "fps": 9.5,
+        "hud_fps": 9.2,
+        "port_used": 18785,
+        "web_port": 8785,
+        "engine": "auto",
+        "scenario": "pickup",
+        "state": "confirm_required",
+        "screenshot": "pinelink.png",
+        "visual_check": "pass (electric violet deep-graphite HUD, 3-step bar, unclipped 发取件码 4-2-8819 给家人 & 余49.5G · BT在线(0) · HID走USB, 云盘码 button)"
+      },
+      "pinelink_skydrive": {
+        "exit_code": 0,
+        "fps": 8.7,
+        "hud_fps": 8.8,
+        "port_used": 18785,
+        "web_port": 8785,
+        "view": "skydrive",
+        "qr_decoded_from_screenshot": "http://192.168.31.108:8785",
+        "web_api_status_ok": true,
+        "disk_free_gb": 49.5,
+        "screenshot": "pinelink_skydrive.png",
+        "visual_check": "pass (pure-Python native QR card decoded full-frame by cv2.QRCodeDetector, 50GB SkyDrive quota bar, zero overlap)"
+      },
+      "pinelink_hid": {
+        "exit_code": 0,
+        "fps": 9.3,
+        "hud_fps": 9.1,
+        "port_used": 18785,
+        "engine": "hid",
+        "scenario": "taobao",
+        "state": "review",
+        "visual_check": "pass (HID免驱 / 待执行 pills, mixed [ADB]+[HID] step tags, violet 立即执行 CTA)"
+      },
+      "pinedive_guide": {
+        "exit_code": 0,
+        "fps": 10.0,
+        "hud_fps": 10.1,
+        "port_used": 18786,
+        "web_port": 8786,
+        "mode": "guide",
+        "demo": "guide_renew",
+        "state": "guiding",
+        "web_api_status_ok": true,
+        "screenshot": "pinedive_guide.png",
+        "visual_check": "pass (neon orange Freefall HUD, yellow click-through arrow & double circle ink overlay on SIM phone, 3-stage Decider->Planner->Action, 4 streaming DSL rows)"
+      },
+      "pinedive_privacy": {
+        "exit_code": 0,
+        "fps": 10.6,
+        "hud_fps": 10.7,
+        "port_used": 18786,
+        "web_port": 8786,
+        "mode": "background",
+        "demo": "privacy_guard",
+        "state": "awaiting_confirm",
+        "privacy_redactions": 2,
+        "screenshot": "pinedive_privacy.png",
+        "visual_check": "pass (盾:2 green pill, bank account & PIN fields solid black MASKED with red border, yellow 确认放行 CTA)"
+      },
       "divelive_0_3_0": {
         "exit_code": 0,
         "version": "0.3.0",
@@ -206,7 +360,12 @@
         "live_xiaomi_qr_decoded_on_board": true,
         "live_xiaomi_qr_length_bytes": 136,
         "demo_qr_decoded_on_pc": "https://home.mi.com/demo/pinespark-s2-bind",
-        "screenshots": ["pinehome_point.png", "pinehome_rooms.png", "pinehome_scenes.png", "pinehome_pair.png"],
+        "screenshots": [
+          "pinehome_point.png",
+          "pinehome_rooms.png",
+          "pinehome_scenes.png",
+          "pinehome_pair.png"
+        ],
         "visual_check": "pass (mijia teal deep-graphite HUD, 2.0 telemetry temp pill, security tab, card -/+ steppers, 10s confirm countdown, :8787 NL bar & hub switcher)"
       },
       "pinemood": {
@@ -216,9 +375,15 @@
         "hud_live_fps": 9.3,
         "demo_party_fps": 10.8,
         "hud_demo_party_fps": 9.0,
-        "models": ["yolov8n_face.mud (0.81ms)", "face_emotion.mud (0.09ms, 64x64 GRAYSCALE)"],
+        "models": [
+          "yolov8n_face.mud (0.81ms)",
+          "face_emotion.mud (0.09ms, 64x64 GRAYSCALE)"
+        ],
         "offline_privacy_ast": "pass (no MapClient import)",
-        "screenshots": ["pinemood_suggest.png", "pinemood_auto.png"],
+        "screenshots": [
+          "pinemood_suggest.png",
+          "pinemood_auto.png"
+        ],
         "visual_check": "pass (rose-pink deep-graphite HUD, 35C/33C telemetry pill, 7-class micro-expression bars, unclipped 护眼灯75%·稳态 & 亮灯90%·拉开窗帘 cards, 零上传人脸 badge)"
       },
       "pinelockon": {
@@ -230,7 +395,10 @@
         "hud_alert_fps": 9.8,
         "model": "mixformer_v2.mud (53.0ms)",
         "web_port": 8788,
-        "screenshots": ["pinelockon_track.png", "pinelockon_alert.png"],
+        "screenshots": [
+          "pinelockon_track.png",
+          "pinelockon_alert.png"
+        ],
         "visual_check": "pass (sentinel-amber HUD, MixFormerV2 live lock box + laser trail, boil_watch 1.62x expansion red alert banner, :8788 web console passed node --check)"
       },
       "pinesketch_mijia": {
@@ -275,11 +443,24 @@
       "busy_lock": "absent",
       "ai_isp": "1",
       "wlan0": "UP 192.168.31.108/24",
-      "hid_report_lengths": { "hid.GS0": 8, "hid.GS2": 6 },
-      "usb_flags": { "maix_usb_rndis": "1", "maix_usb_ncm": "1", "maix_usb_hid_keyboard": "1", "maix_usb_hid_touchpad": "1" },
+      "hid_report_lengths": {
+        "hid.GS0": 8,
+        "hid.GS2": 6
+      },
+      "usb_flags": {
+        "maix_usb_rndis": "1",
+        "maix_usb_ncm": "1",
+        "maix_usb_hid_keyboard": "1",
+        "maix_usb_hid_touchpad": "1"
+      },
       "pinelink_adb_status": "adb not preinstalled on board (graceful fallback to USB/BLE HID; install via apt update && apt install -y adb)",
       "pinelink_ble_probe": "hci0 UP RUNNING (CC:82:7B:33:81:3D), bluetooth.service active, 0 paired devices",
-      "free_after_restore": { "total_mib": 447, "used_mib": 142, "free_mib": 13, "available_mib": 293 },
+      "free_after_restore": {
+        "total_mib": 447,
+        "used_mib": 142,
+        "free_mib": 13,
+        "available_mib": 293
+      },
       "cmm_after_restore_used_mb": 62,
       "dmesg_oom_or_dwc3_errors": 0,
       "sha256_root_vs_maixapp_diffs": [],
@@ -305,6 +486,150 @@
     "apps/pinelink 2.0 (qr_matrix.py, skydrive_hub.py, main.py, o5_tools.py): added pure-Python ISO/IEC 18004 ECC-M QR encoder (verified full-frame decoded from board screenshot by cv2.QRCodeDetector), 64 KiB streaming 50 GB AI SkyDrive vault with SHA-256 dedup & AI vision tagging, zero-CDN :8785 phone web console, and dual-view control/skydrive HUD",
     "apps/pinedive/*: implemented 6th standalone app PineDive (pinespark_dive) inspired by open-source Freefall (walidboulanouar/freefall & colonelpanic8/freefall) and skyphone: streaming Action DSL, PrivacyBlackout masking (盾:2 bank demo), FastDecider + BigPlanner split, 4 hard modes (DRY/GUIDE/BG/DRIVE), click-through yellow ink overlay, triple stop (Escx2/Fnx2/IMU shake), :8786 companion web & :18786 MCP HTTP server, neon-orange parachute icon, and 7 unit tests",
     "ultimate sprint (10/10 matrix): added pinecore/telemetry.py & TouchGestureTracker/ConfirmCountdown(10s) in ui.py, upgraded PineHome 2.0 (prop/get batch sync, NL command bar, security tab, card -/+ steppers, matrix hub switcher), PineSketch 2.0 (--demo-mijia 4-key sheet), PineLink 2.1 (Quick Clip cross-device clipboard), #9 PineMood (100% offline yolov8n_face + 64x64 GRAYSCALE face_emotion, zero MapClient import), #10 PineLockOn (MixFormerV2 one-tap object tracking + 4D sentinel + :8788 console), and docs/proposals/05-next-gen-2026.md",
-    "apps/pinebubble/* (#11 PineBubble): ported & expanded 24 OPPO Bubble community mod features (pet, e-badge photo gallery, mouthpiece, 4 clocks, danmaku, QR wall, voice-follow teleprompter, offline bilingual translator, PC desk monitor + USB HID macros, stock ticker, pomodoro, 4-7-8 B25 physical breath lamp & metronome, real camera thermal/matrix/cyber-edge/GB-pixel/fisheye FX, 6-axis IMU fighter HUD, music spectrum + media remote, cyber wooden fish, IMU food wheel, and 5 playable mini-games) + :8789 zero-CDN workshop + 4x supersampled icon + 7 comprehensive unit tests"
-  ]
+    "apps/pinebubble/* (#11 PineBubble): ported & expanded 24 OPPO Bubble community mod features (pet, e-badge photo gallery, mouthpiece, 4 clocks, danmaku, QR wall, voice-follow teleprompter, offline bilingual translator, PC desk monitor + USB HID macros, stock ticker, pomodoro, 4-7-8 B25 physical breath lamp & metronome, real camera thermal/matrix/cyber-edge/GB-pixel/fisheye FX, 6-axis IMU fighter HUD, music spectrum + media remote, cyber wooden fish, IMU food wheel, and 5 playable mini-games) + :8789 zero-CDN workshop + 4x supersampled icon + 7 comprehensive unit tests",
+    "aesthetic studio upgrade (v1): added PRODUCT.md, DESIGN.md, pinecore/web_theme.py, tools/aesthetic_audit.py, tests/test_aesthetic_craft.py; upgraded pinecore/ui.py to obsidian lab palette with locked exit/danger_outline variants, specular draw_panel, ivory draw_qr_plate, borderless telemetry top bar & 2x10px pill markers; unified all 6 zero-CDN web companions (5.31 -> 8.45, slop 0/0/0) and all 10 board apps + 3 icons (5.64 -> 8.36) with full post-R2 polish & 27-shot on-device verification (3/3 QR OpenCV decoded, 163 passed)"
+  ],
+  "aesthetic_upgrade_v1": {
+    "archetype": "流派 06 精密暗黑仪器 × 流派 01 瑞士工程极简",
+    "contracts": [
+      "PRODUCT.md",
+      "DESIGN.md"
+    ],
+    "shared_foundations": [
+      "pinecore/ui.py",
+      "pinecore/web_theme.py"
+    ],
+    "board_audit": {
+      "round1_avg": 5.64,
+      "round2_avg": 8.36,
+      "delta": 2.72,
+      "scores_r1_to_r2": {
+        "pinedeck": [
+          5.56,
+          7.98
+        ],
+        "pinesight": [
+          5.86,
+          8.48
+        ],
+        "pinelens": [
+          5.74,
+          8.56
+        ],
+        "pinesketch": [
+          5.66,
+          7.94
+        ],
+        "pinelink": [
+          5.36,
+          8.24
+        ],
+        "pinedive": [
+          5.42,
+          7.88
+        ],
+        "pinehome": [
+          5.48,
+          8.82
+        ],
+        "pinemood": [
+          6.08,
+          8.8
+        ],
+        "pinelockon": [
+          5.84,
+          8.46
+        ],
+        "pinebubble": [
+          5.46,
+          8.46
+        ]
+      },
+      "icons_r1_to_r2": {
+        "pinebubble": [
+          6.2,
+          8.8
+        ],
+        "pinesight": [
+          6.5,
+          8.7
+        ],
+        "pinedeck": [
+          7.6,
+          8.5
+        ]
+      },
+      "post_r2_polish": "fixed all P0/P1 findings (pinesketch_mijia reshot, pinesketch toast moved to y=304 & gaze panel framed, pinedeck toast moved inside left preview & demo suffix stripped, pinedive pure zh labels & typo fixed, pinelink centered URL & shortened stats, pinebubble wheel capsule/muyu centered/pet right-aligned, pinelockon alert wording & pill clamp, pinehome refresh label & plain-zh privacy text)"
+    },
+    "web_audit": {
+      "round1_avg": 5.31,
+      "round2_avg": 8.45,
+      "delta": 3.14,
+      "spread": 0.18,
+      "scores_r1_to_r2": {
+        "pinelens": [
+          6.78,
+          8.56
+        ],
+        "pinehome": [
+          5.4,
+          8.46
+        ],
+        "pinebubble": [
+          4.4,
+          8.46
+        ],
+        "pinelink": [
+          4.86,
+          8.42
+        ],
+        "pinedive": [
+          5.14,
+          8.42
+        ],
+        "pinelockon": [
+          5.28,
+          8.38
+        ]
+      },
+      "slop_detector": {
+        "error": 0,
+        "warn": 0,
+        "info": 0
+      },
+      "js_syntax_check": "6/6 node --check passed",
+      "zero_cdn_and_zero_inner_html": true,
+      "post_r2_polish": "fixed badge_id inner span protecting ps-dot, PineHome range-drag/focus poll lock & zh category labels, sr-only + focus-within/focus-visible file inputs, removed hardcoded desktop path in aesthetic_audit.py, aligned qrPaper #eef2f6 in DESIGN.md"
+    },
+    "qr_roundtrip_opencv": {
+      "pinehome_pair.png": "https://home.mi.com/demo/pinespark-s2-bind",
+      "pinelink_skydrive.png": "http://192.168.31.108:8785",
+      "pinebubble_qrcard.png": "http://192.168.31.108:8789/"
+    },
+    "latest_fps_highlights": {
+      "pinehome_point": 15.7,
+      "pinehome_pair": 10.6,
+      "pinelink_control": 10.7,
+      "pinelink_skydrive": 9.6,
+      "pinedive_guide": 10.6,
+      "pinedive_privacy": 11.3,
+      "pinedeck": 10.0,
+      "pinesketch_mijia": 16.6,
+      "pinesketch_ui": 15.7,
+      "pinelockon_alert": 14.9,
+      "pinelockon_track": 7.6,
+      "pinebubble_muyu": 16.67,
+      "pinebubble_hud": 15.61,
+      "pinebubble_thermal": 8.17,
+      "pinebubble_wheel": 13.44,
+      "pinebubble_pet": 12.37
+    },
+    "health": {
+      "launcher_service": "active",
+      "busy_lock": "absent",
+      "app_count": 11,
+      "dmesg_oom_dwc3_errors": 0
+    },
+    "pc_pytest": "163 passed"
+  }
 }

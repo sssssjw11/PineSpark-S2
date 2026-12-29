@@ -13,6 +13,13 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, Dict, Optional
 
+from pinecore.web_theme import (
+    MATRIX_NAV_JS,
+    build_base_css,
+    build_footer_html,
+    build_header_html,
+)
+
 DEFAULT_HOST = "0.0.0.0"
 DEFAULT_PORT = 8788
 MAX_BODY_BYTES = 16 * 1024
@@ -32,81 +39,81 @@ def detect_lan_ip() -> str:
     return "127.0.0.1"
 
 
-LOCKON_HTML = r"""<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>PineLockOn · 任意物体哨兵监控台</title>
-<style>
-  :root { --bg:#090d13; --card:#121823; --alt:#1a2232; --brd:#28344b; --acc:#eab308; --ok:#22c55e; --danger:#ef4444; --txt:#f1f5f9; --mut:#8fa3be; }
-  * { box-sizing:border-box; margin:0; padding:0; }
-  body { font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--txt); padding:14px; }
-  .wrap { max-width:980px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
-  .top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; background:var(--card); border:1px solid var(--brd); border-radius:14px; padding:12px 16px; }
-  .brand { display:flex; align-items:center; gap:10px; font-weight:800; font-size:17px; }
-  .dot { width:10px; height:10px; border-radius:50%; background:var(--acc); display:inline-block; }
-  .dot.alert { background:var(--danger); }
-  .btn { border:1px solid var(--brd); background:var(--alt); color:var(--txt); border-radius:99px; padding:6px 13px; font-size:12px; font-weight:600; cursor:pointer; }
-  .btn.acc { background:var(--acc); color:#1a1302; border-color:#fde047; }
-  .btn.danger { border-color:var(--danger); color:#fca5a5; background:rgba(239,68,68,.12); }
-  .main { display:grid; grid-template-columns:1.25fr 1fr; gap:12px; }
-  .card { background:var(--card); border:1px solid var(--brd); border-radius:14px; padding:14px; }
-  .card h2 { font-size:14px; margin-bottom:10px; color:#fef08a; }
-  .cam { width:100%; aspect-ratio:4/3; background:#06080c; border-radius:10px; border:1px solid var(--brd); overflow:hidden; display:flex; align-items:center; justify-content:center; }
-  .cam img { width:100%; height:100%; object-fit:contain; display:block; }
-  .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:8px; }
-  .kv { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:8px; }
-  .kpi { background:var(--alt); border:1px solid var(--brd); border-radius:10px; padding:8px 10px; }
-  .kpi .k { font-size:11px; color:var(--mut); }
-  .kpi .v { font-size:16px; font-weight:800; margin-top:2px; }
-  .log { display:flex; flex-direction:column; gap:6px; max-height:250px; overflow:auto; }
-  .log-item { font-size:12px; background:var(--alt); border-left:3px solid var(--danger); border-radius:6px; padding:7px 9px; }
-  .toast { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:#162030; border:1px solid var(--acc); padding:8px 16px; border-radius:99px; font-size:12px; display:none; }
-  @media (max-width:780px) { .main { grid-template-columns:1fr; } }
-</style>
-</head>
-<body>
-<div class="toast" id="toast"></div>
-<div class="wrap">
-  <div class="top">
-    <div class="brand"><span class="dot" id="stateDot"></span><span>PineLockOn · 任意物体哨兵台</span></div>
-    <div class="row" style="margin-top:0">
-      <button class="btn" id="jHome">米家 :8787</button>
-      <button class="btn" id="jBubble">泡泡 :8789</button>
-      <button class="btn" id="jSky">SkyDrive :8785</button>
-      <button class="btn" id="jDive">Dive :8786</button>
-      <button class="btn acc" id="ackBtn">静音复位</button>
-    </div>
-  </div>
-  <div class="main">
-    <div class="card">
-      <h2>实时布防画面（MixFormerV2）</h2>
-      <div class="cam"><img id="camImg" alt="哨兵实时图" src="/api/latest.jpg" /></div>
-      <div class="kv">
-        <div class="kpi"><div class="k">状态</div><div class="v" id="kState">待锁定</div></div>
-        <div class="kpi"><div class="k">位移偏移</div><div class="v" id="kDisp">0 px</div></div>
-        <div class="kpi"><div class="k">面积倍率</div><div class="v" id="kArea">1.00×</div></div>
+_LOCKON_EXTRA_CSS = r"""
+.lo-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; align-items: start; }
+.lo-cam { position: relative; width: 100%; aspect-ratio: 4 / 3; background: var(--bg-inset); border-radius: var(--r-inner); border: 1px solid var(--hairline); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.lo-cam.is-alert { border-color: var(--danger-border); }
+.lo-cam img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.lo-cam-empty { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--ink-secondary); font-size: 13px; background: var(--bg-inset); }
+.lo-cam-empty.is-show { display: flex; }
+.lo-cross { width: 36px; height: 36px; border: 1px solid var(--hairline-hi); border-radius: 50%; position: relative; }
+.lo-cross::before, .lo-cross::after { content: ""; position: absolute; background: var(--ink-muted); }
+.lo-cross::before { left: 17px; top: 6px; width: 1px; height: 22px; }
+.lo-cross::after { top: 17px; left: 6px; height: 1px; width: 22px; }
+.lo-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.lo-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.lo-log { display: flex; flex-direction: column; gap: 7px; max-height: 360px; overflow: auto; }
+.lo-log-item { font-size: 13px; background: var(--bg-elevated); border: 1px solid var(--hairline); border-left: 3px solid var(--danger); border-radius: var(--r-control); padding: 9px 12px; color: var(--ink-primary); }
+.lo-log-item--ok { border-left-color: var(--ok); color: var(--ink-secondary); }
+@media(max-width:780px) { .lo-grid { grid-template-columns: 1fr; } }
+"""
+
+LOCKON_HTML = (
+    '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8" />'
+    '<meta name="viewport" content="width=device-width,initial-scale=1" />'
+    "<title>PineLockOn · 任意物体哨兵监控台</title>"
+    f"<style>{build_base_css('pinelockon', _LOCKON_EXTRA_CSS)}</style>"
+    "</head><body>"
+    '<div class="ps-toast" id="toast" role="status" aria-live="polite"></div>'
+    '<div class="ps-wrap">'
+    + build_header_html(
+        "pinelockon",
+        "PineLockOn · 任意物体哨兵台",
+        subtitle="MixFormerV2 免训练单指锁定，四维异常实时监测与留证",
+        badge_id="statePill",
+        badge_text="待锁定",
+        dot_id="stateDot",
+    )
+    + r"""
+  <main class="lo-grid">
+    <section class="ps-panel">
+      <h2 class="ps-sec-title"><span class="ps-sec-lead">实时布防画面（MixFormerV2）</span></h2>
+      <div class="lo-cam" id="camBox">
+        <img id="camImg" alt="哨兵实时布防图" src="/api/latest.jpg" />
+        <div class="lo-cam-empty" id="camEmpty">
+          <span class="lo-cross" aria-hidden="true"></span>
+          <span>等待松果回传监控帧</span>
+        </div>
       </div>
-      <div class="row" id="presetBar">
-        <button class="btn" data-p="boil_watch">溢锅看护</button>
-        <button class="btn" data-p="desk_guard">桌面防盗</button>
-        <button class="btn" data-p="pet_fence">萌宠禁区</button>
-        <button class="btn" data-p="print_watch">打印监工</button>
+      <div class="lo-kpis">
+        <div class="ps-kpi"><div class="ps-kpi-label">布防状态</div><div class="ps-kpi-val" id="kState">待锁定</div></div>
+        <div class="ps-kpi"><div class="ps-kpi-label">位移偏移</div><div class="ps-kpi-val" id="kDisp">0 px</div></div>
+        <div class="ps-kpi"><div class="ps-kpi-label">面积倍率</div><div class="ps-kpi-val" id="kArea">1.00×</div></div>
       </div>
-      <div class="row">
-        <button class="btn acc" id="armBtn">锁定居中</button>
-        <button class="btn danger" id="disarmBtn">撤防</button>
-        <button class="btn" id="mijiaBtn">米家联动：开</button>
+      <div class="lo-row" id="presetBar">
+        <button type="button" class="ps-btn ps-btn--sm ps-btn--ghost" data-p="boil_watch">溢锅看护</button>
+        <button type="button" class="ps-btn ps-btn--sm ps-btn--ghost" data-p="desk_guard">桌面防盗</button>
+        <button type="button" class="ps-btn ps-btn--sm ps-btn--ghost" data-p="pet_fence">萌宠禁区</button>
+        <button type="button" class="ps-btn ps-btn--sm ps-btn--ghost" data-p="print_watch">打印监工</button>
       </div>
-    </div>
-    <div class="card">
-      <h2>四维告警日志</h2>
-      <div class="log" id="alertLog"></div>
-    </div>
-  </div>
-</div>
-<script>
+      <div class="lo-row">
+        <button type="button" class="ps-btn ps-btn--primary" id="armBtn">锁定居中</button>
+        <button type="button" class="ps-btn" id="ackBtn">静音复位</button>
+        <button type="button" class="ps-btn ps-btn--danger" id="disarmBtn">撤防</button>
+        <button type="button" class="ps-btn ps-btn--ghost" id="mijiaBtn">米家联动：开</button>
+      </div>
+    </section>
+
+    <section class="ps-panel">
+      <h2 class="ps-sec-title"><span class="ps-sec-lead">四维告警日志</span></h2>
+      <div class="lo-log" id="alertLog"></div>
+    </section>
+  </main>
+"""
+    + build_footer_html("pinelockon")
+    + '</div><script>'
+    + MATRIX_NAV_JS
+    + r"""
 (function () {
   var toastTimer = null;
   function showToast(msg) {
@@ -123,49 +130,57 @@ LOCKON_HTML = r"""<!doctype html>
       return r.json().then(function (data) { return { status: r.status, data: data }; });
     });
   }
-  function jump(port) {
-    var proto = window.location.protocol || "http:";
-    var host = window.location.hostname || "127.0.0.1";
-    window.open(proto + "//" + host + ":" + port, "_blank", "noopener");
-  }
-  document.getElementById("jHome").addEventListener("click", function () { jump(8787); });
-  document.getElementById("jBubble").addEventListener("click", function () { jump(8789); });
-  document.getElementById("jSky").addEventListener("click", function () { jump(8785); });
-  document.getElementById("jDive").addEventListener("click", function () { jump(8786); });
 
   function render(st) {
-    var dot = document.getElementById("stateDot");
-    var stateMap = { idle: "待锁定", tracking: "追踪布防", alert: "告警触发!" };
-    document.getElementById("kState").textContent = stateMap[st.state] || st.state;
-    dot.className = st.state === "alert" ? "dot alert" : "dot";
+    var stateMap = { idle: "待锁定", tracking: "追踪中", alert: "告警触发" };
+    var zhState = stateMap[st.state] || st.state;
+    var isAlert = st.state === "alert";
+    document.getElementById("kState").textContent = zhState;
+    document.getElementById("statePill").textContent = zhState;
+    document.getElementById("statePill").className = isAlert ? "ps-pill ps-pill--danger" : (st.state === "tracking" ? "ps-pill ps-pill--ok" : "ps-pill ps-pill--accent");
+    document.getElementById("camBox").className = isAlert ? "lo-cam is-alert" : "lo-cam";
     document.getElementById("kDisp").textContent = Math.round(st.displacement_px || 0) + " px";
     document.getElementById("kArea").textContent = Number(st.area_ratio || 1).toFixed(2) + "×";
     document.getElementById("mijiaBtn").textContent = st.mijia_link ? "米家联动：开" : "米家联动：关";
     document.querySelectorAll("[data-p]").forEach(function (b) {
-      b.className = b.getAttribute("data-p") === st.preset ? "btn acc" : "btn";
+      b.className = b.getAttribute("data-p") === st.preset ? "ps-btn ps-btn--sm ps-btn--active" : "ps-btn ps-btn--sm ps-btn--ghost";
     });
     var log = document.getElementById("alertLog");
     log.textContent = "";
     var list = (st.alerts || []).slice().reverse();
     if (!list.length) {
       var empty = document.createElement("div");
-      empty.className = "log-item";
-      empty.style.borderLeftColor = "#22c55e";
+      empty.className = "lo-log-item lo-log-item--ok";
       empty.textContent = "暂无告警，哨兵运行正常。";
       log.appendChild(empty);
     }
     list.forEach(function (a) {
       var item = document.createElement("div");
-      item.className = "log-item";
-      item.textContent = "[" + a.kind_zh + "] " + a.message + " (conf=" + Math.round((a.score || 0) * 100) + "%)";
+      item.className = "lo-log-item";
+      item.textContent = "[" + a.kind_zh + "] " + a.message + " · 置信度 " + Math.round((a.score || 0) * 100) + "%";
       log.appendChild(item);
     });
   }
 
+  function preloadCam() {
+    var src = "/api/latest.jpg?t=" + Date.now();
+    var loader = new Image();
+    loader.onload = function () {
+      var img = document.getElementById("camImg");
+      img.src = src;
+      img.style.display = "block";
+      document.getElementById("camEmpty").classList.remove("is-show");
+    };
+    loader.onerror = function () {
+      document.getElementById("camImg").style.display = "none";
+      document.getElementById("camEmpty").classList.add("is-show");
+    };
+    loader.src = src;
+  }
+
   function poll() {
     api("GET", "/api/state").then(function (r) { if (r.status === 200) render(r.data); }).catch(function () {});
-    var img = document.getElementById("camImg");
-    img.src = "/api/latest.jpg?t=" + Date.now();
+    preloadCam();
   }
 
   document.querySelectorAll("[data-p]").forEach(function (b) {
@@ -192,10 +207,8 @@ LOCKON_HTML = r"""<!doctype html>
   poll();
   setInterval(poll, 2000);
 })();
-</script>
-</body>
-</html>
-"""
+</script></body></html>"""
+)
 
 
 class PineLockOnServer:

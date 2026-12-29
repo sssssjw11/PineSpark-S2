@@ -31,22 +31,23 @@ def _ensure_rgb(img_rgb: np.ndarray) -> np.ndarray:
 
 
 def fx_thermal(img_rgb: np.ndarray) -> Tuple[np.ndarray, Dict[str, Tuple[int, int] | float]]:
-    """铁红伪彩热成像滤镜：返回 `(rgb_out, telemetry_dict)`。"""
+    """铁红伪彩热成像滤镜：降采样 160×120 查表提速并平滑放大，返回 `(rgb_out, telemetry_dict)`。"""
     src = _ensure_rgb(img_rgb)
-    gray = cv2.cvtColor(src, cv2.COLOR_RGB2GRAY)
+    h, w = src.shape[:2]
+    tw, th = min(w, 160), min(h, 120)
+    tiny = cv2.resize(src, (tw, th), interpolation=cv2.INTER_AREA) if (w > tw or h > th) else src
+    gray = cv2.cvtColor(tiny, cv2.COLOR_RGB2GRAY)
     blur = cv2.GaussianBlur(gray, (5, 5), 0)
     norm = cv2.normalize(blur, None, 0, 255, cv2.NORM_MINMAX)
     colored_bgr = cv2.applyColorMap(norm, cv2.COLORMAP_INFERNO)
-    out_rgb = cv2.cvtColor(colored_bgr, cv2.COLOR_BGR2RGB)
+    out_small = cv2.cvtColor(colored_bgr, cv2.COLOR_BGR2RGB)
+    out_rgb = cv2.resize(out_small, (w, h), interpolation=cv2.INTER_LINEAR) if (tw != w or th != h) else out_small
 
-    # 降采样快速求热峰与冷谷位置
-    small = cv2.resize(blur, (80, 60), interpolation=cv2.INTER_AREA)
-    min_val, max_val, min_loc, max_loc = cv2.minMaxLoc(small)
-    h, w = src.shape[:2]
-    hot_xy = (int(max_loc[0] * w / 80), int(max_loc[1] * h / 60))
-    cold_xy = (int(min_loc[0] * w / 80), int(min_loc[1] * h / 60))
-    # 估算可视化相对热指（非绝对红外测温，界面如实标注"热像指"）
-    center_val = float(blur[h // 2, w // 2])
+    # 在小尺寸灰度热图直接定位峰谷，零多余 resize
+    min_val, max_val, min_loc, max_loc = cv2.minMaxLoc(blur)
+    hot_xy = (int(max_loc[0] * w / tw), int(max_loc[1] * h / th))
+    cold_xy = (int(min_loc[0] * w / tw), int(min_loc[1] * h / th))
+    center_val = float(blur[th // 2, tw // 2])
     return out_rgb, {
         "hot_xy": hot_xy,
         "cold_xy": cold_xy,

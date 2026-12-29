@@ -24,6 +24,13 @@ else:  # pragma: no cover - MaixApp 独立脚本启动路径
     from action_dsl import InkAnnotation  # type: ignore
     from session_brain import SessionBrain  # type: ignore
 
+from pinecore.web_theme import (
+    MATRIX_NAV_JS,
+    build_base_css,
+    build_footer_html,
+    build_header_html,
+)
+
 DEFAULT_WEB_HOST = "0.0.0.0"
 DEFAULT_WEB_PORT = 8786
 DEFAULT_MCP_HOST = "127.0.0.1"
@@ -97,83 +104,106 @@ def _snapshot_dict(brain: SessionBrain) -> Dict[str, Any]:
     }
 
 
-COMPANION_HTML = r"""<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>PineDive · 手机版 Skydive 伴侣控制台</title>
-<style>
-  :root { --bg:#090c11; --card:#121823; --alt:#1a2232; --brd:#28344b; --acc:#fb923c; --yel:#facc15; --ok:#34d399; --danger:#ef4444; --txt:#f1f5f9; --mut:#8fa3be; }
-  * { box-sizing:border-box; margin:0; padding:0; }
-  body { font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--txt); padding:14px; }
-  .wrap { max-width:980px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
-  .pillbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; background:var(--card); border:1px solid var(--brd); border-radius:99px; padding:8px 14px; }
-  .mark { font-weight:800; color:var(--acc); font-size:17px; letter-spacing:-.5px; }
-  .pillbar input { flex:1; min-width:170px; background:#0b0f17; border:1px solid var(--brd); border-radius:99px; color:var(--txt); padding:7px 14px; font-size:13px; outline:none; }
-  .btn { border:1px solid var(--brd); background:var(--alt); color:var(--txt); border-radius:99px; padding:6px 12px; font-size:12px; font-weight:600; cursor:pointer; }
-  .btn.acc { background:var(--acc); color:#140c04; border-color:#fdba74; }
-  .btn.on { border-color:var(--acc); background:rgba(251,146,60,.18); color:#fed7aa; }
-  .btn.danger { border-color:var(--danger); color:#fca5a5; background:rgba(239,68,68,.12); }
-  .main { display:grid; grid-template-columns:340px 1fr; gap:12px; }
-  .card { background:var(--card); border:1px solid var(--brd); border-radius:16px; padding:14px; }
-  .stage { position:relative; width:100%; aspect-ratio:360/640; background:#06080c; border-radius:14px; overflow:hidden; border:1px solid var(--brd); }
-  .stage img { width:100%; height:100%; object-fit:contain; display:block; }
-  .stage svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-  .modes { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
-  .row { display:flex; align-items:center; gap:8px; background:var(--alt); border-radius:8px; padding:7px 10px; margin-bottom:6px; font-size:12px; border-left:3px solid var(--acc); }
-  .row.confirm { border-left-color:var(--yel); color:#fde68a; }
-  .row.blocked { border-left-color:var(--danger); color:#fca5a5; }
-  .tag { font-size:10px; font-weight:700; color:var(--acc); min-width:52px; }
-  .sub { font-size:12px; color:var(--mut); margin-top:6px; }
-  .banner { display:none; padding:10px 12px; border-radius:10px; border:1px solid var(--yel); background:rgba(250,204,21,.12); margin-bottom:10px; font-size:12px; justify-content:space-between; align-items:center; gap:8px; }
-  .toast { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:#1e2638; border:1px solid var(--acc); padding:7px 16px; border-radius:99px; font-size:12px; display:none; }
-  @media (max-width:760px) { .main { grid-template-columns:1fr; } }
-</style>
-</head>
-<body>
-<div class="toast" id="toast"></div>
-<div class="wrap">
-  <div class="pillbar">
-    <span class="mark">pd.</span>
-    <input type="text" id="promptInput" placeholder="输入自然语言指令，如：教我关掉自动续费 / 微信发消息…" />
-    <button class="btn acc" id="runBtn">规划执行</button>
-    <button class="btn" id="clearBtn">清墨迹</button>
-    <button class="btn danger" id="stopBtn">急停 (Esc×2)</button>
-  </div>
-  <div class="main">
-    <div class="card">
-      <div class="stage">
+_DIVE_EXTRA_CSS = r"""
+.pd-cmd-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pd-cmd-input { flex: 1; min-width: 210px; }
+.pd-grid { display: grid; grid-template-columns: 356px 1fr; gap: 14px; align-items: start; }
+.pd-stage { position: relative; width: 100%; aspect-ratio: 360 / 640; background: var(--bg-inset); border-radius: var(--r-inner); overflow: hidden; border: 1px solid var(--hairline); }
+.pd-stage img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.pd-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pd-stage-fallback { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 18px; color: var(--ink-secondary); font-size: 13px; background: var(--bg-inset); }
+.pd-stage-fallback.is-show { display: flex; }
+.pd-meta-line { margin-top: 10px; font-size: 12px; color: var(--ink-secondary); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.pd-modes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.pd-confirm { display: none; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: var(--r-inner); border: 1px solid var(--warn-border); background: var(--warn-soft); margin-bottom: 12px; font-size: 13px; color: var(--ink-primary); }
+.pd-confirm.is-open { display: flex; }
+.pd-task-title { font-size: 15px; font-weight: 700; color: var(--ink-primary); margin-bottom: 10px; }
+.pd-log { display: flex; flex-direction: column; gap: 7px; }
+.pd-row { display: flex; align-items: center; gap: 10px; background: var(--bg-elevated); border: 1px solid var(--hairline); border-left: 3px solid var(--accent); border-radius: var(--r-control); padding: 9px 12px; font-size: 14px; color: var(--ink-primary); }
+.pd-row.confirm { border-left-color: var(--warn); }
+.pd-row.blocked { border-left-color: var(--danger); }
+.pd-tag { font-size: 12px; font-weight: 700; font-family: var(--font-mono); color: var(--accent); min-width: 56px; padding: 2px 6px; border-radius: 5px; background: var(--accent-soft); text-align: center; }
+.pd-row.confirm .pd-tag { color: var(--warn); background: var(--warn-soft); }
+.pd-row.blocked .pd-tag { color: var(--danger); background: var(--danger-soft); }
+.pd-say { margin-top: 10px; font-size: 13px; color: var(--ink-secondary); }
+@media(max-width:780px) { .pd-grid { grid-template-columns: 1fr; } }
+"""
+
+COMPANION_HTML = (
+    '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8" />'
+    '<meta name="viewport" content="width=device-width,initial-scale=1" />'
+    "<title>PineDive · 手机版 Skydive 伴侣控制台</title>"
+    f"<style>{build_base_css('pinedive', _DIVE_EXTRA_CSS)}</style>"
+    "</head><body>"
+    '<div class="ps-toast" id="toast" role="status" aria-live="polite"></div>'
+    '<div class="ps-wrap">'
+    + build_header_html(
+        "pinedive",
+        "PineDive · 手机版 Skydive 伴侣台",
+        subtitle="双脑流式引导墨迹、实时隐私黑块遮罩与三重安全急停控制台",
+        badge_id="statePill",
+        badge_text="就绪",
+        dot_id="stateDot",
+    )
+    + r"""
+  <section class="ps-panel" aria-label="自然语言任务输入">
+    <div class="pd-cmd-bar">
+      <input class="ps-input pd-cmd-input" type="text" id="promptInput" placeholder="输入自然语言指令，例如：教我关掉自动续费 / 微信发消息" />
+      <button type="button" class="ps-btn ps-btn--primary" id="runBtn">规划执行</button>
+      <button type="button" class="ps-btn" id="clearBtn">清墨迹</button>
+      <button type="button" class="ps-btn ps-btn--danger" id="stopBtn">急停 (Esc×2)</button>
+    </div>
+  </section>
+
+  <main class="pd-grid">
+    <section class="ps-panel">
+      <h2 class="ps-sec-title"><span class="ps-sec-lead">手机实时镜像与隐私盾</span></h2>
+      <div class="pd-stage">
         <img id="screenImg" alt="手机实时镜像" src="/api/screen.jpg" />
+        <div class="pd-stage-fallback" id="imgFallback">等待松果回传隐私脱敏镜像</div>
         <svg id="inkSvg" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
       </div>
-      <div class="sub" id="privInfo">隐私盾：读取中…</div>
-    </div>
-    <div class="card">
-      <div class="modes" id="modeBar">
-        <button class="btn" data-mode="dry_run">DRY 演练</button>
-        <button class="btn" data-mode="guide">GUIDE 引导</button>
-        <button class="btn" data-mode="background">BG 无障碍</button>
-        <button class="btn" data-mode="drive">DRIVE 接管</button>
+      <div class="pd-meta-line" id="privInfo">隐私盾：读取中…</div>
+    </section>
+
+    <section class="ps-panel">
+      <h2 class="ps-sec-title"><span class="ps-sec-lead">双脑流式执行看板</span></h2>
+      <div class="pd-modes" id="modeBar">
+        <button type="button" class="ps-btn ps-btn--sm ps-btn--ghost" data-mode="dry_run">安全演练</button>
+        <button type="button" class="ps-btn ps-btn--sm ps-btn--ghost" data-mode="guide">引导标注</button>
+        <button type="button" class="ps-btn ps-btn--sm ps-btn--ghost" data-mode="background">无障碍辅助</button>
+        <button type="button" class="ps-btn ps-btn--sm ps-btn--ghost" data-mode="drive">完全接管</button>
       </div>
-      <div class="banner" id="confirmBox">
+      <div class="pd-confirm" id="confirmBox">
         <span id="confirmMsg">高危动作待确认</span>
-        <div style="display:flex;gap:6px">
-          <button class="btn acc" id="approveBtn">确认放行</button>
-          <button class="btn danger" id="denyBtn">拒绝</button>
+        <div class="ps-row">
+          <button type="button" class="ps-btn ps-btn--sm ps-btn--active" id="approveBtn">确认放行</button>
+          <button type="button" class="ps-btn ps-btn--sm ps-btn--danger" id="denyBtn">拒绝</button>
         </div>
       </div>
-      <div style="font-size:14px;font-weight:700;color:var(--acc);margin-bottom:8px" id="taskTitle">PineDive</div>
-      <div id="logList"></div>
-      <div class="sub" id="sayLine"></div>
-    </div>
-  </div>
-</div>
-<script>
+      <div class="pd-task-title" id="taskTitle">PineDive</div>
+      <div class="pd-log" id="logList"></div>
+      <div class="pd-say" id="sayLine"></div>
+    </section>
+  </main>
+"""
+    + build_footer_html("pinedive")
+    + '</div><script>'
+    + MATRIX_NAV_JS
+    + r"""
 (() => {
   const $ = (id) => document.getElementById(id);
   let lastEsc = 0;
-  function toast(msg) { const t = $("toast"); t.textContent = String(msg || ""); t.style.display = "block"; setTimeout(() => t.style.display = "none", 2200); }
+  let toastTimer = null;
+  const VERB_ZH = { POINT: "定位", ARROW: "指引", CIRCLE: "圈选", SAY: "提示", PRESS: "点击", TAP: "点击", HIGHLIGHT: "高亮" };
+
+  function toast(msg) {
+    const t = $("toast");
+    t.textContent = String(msg || "");
+    t.style.display = "block";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.style.display = "none"; }, 2200);
+  }
   async function api(url, method = "GET", body = null) {
     const opts = { method };
     if (body !== null) { opts.headers = { "Content-Type": "application/json" }; opts.body = JSON.stringify(body); }
@@ -189,54 +219,92 @@ COMPANION_HTML = r"""<!doctype html>
     const svg = $("inkSvg");
     while (svg.firstChild) svg.removeChild(svg.firstChild);
     (items || []).forEach((it) => {
-      const col = it.color === "cyan" ? "#38bdf8" : (it.color === "orange" ? "#fb923c" : "#facc15");
+      const col = it.color === "cyan" ? "#40b2e8" : (it.color === "orange" ? "#ee8e40" : "#e2ae24");
       if (it.kind === "circle" || it.kind === "point" || it.kind === "ripple") {
-        svg.appendChild(makeSvgEl("circle", { cx: it.x1, cy: it.y1, r: it.radius || 46, fill: "none", stroke: col, "stroke-width": 10 }));
+        svg.appendChild(makeSvgEl("circle", { cx: it.x1, cy: it.y1, r: it.radius || 46, fill: "none", stroke: col, "stroke-width": 8 }));
         if (it.label) {
-          const tx = makeSvgEl("text", { x: Math.max(20, Math.min(720, it.x1 - 40)), y: Math.max(40, it.y1 - 54), fill: col, "font-size": 42, "font-weight": "bold" });
+          const tx = makeSvgEl("text", {
+            x: Math.max(20, Math.min(720, it.x1 - 40)),
+            y: Math.max(46, it.y1 - 54),
+            fill: col,
+            stroke: "#0b0e14",
+            "stroke-width": 10,
+            "paint-order": "stroke",
+            "font-size": 40,
+            "font-weight": "bold",
+          });
           tx.textContent = it.label;
           svg.appendChild(tx);
         }
       } else if (it.kind === "arrow") {
-        svg.appendChild(makeSvgEl("line", { x1: it.x1, y1: it.y1, x2: it.x2, y2: it.y2, stroke: col, "stroke-width": 12, "stroke-linecap": "round" }));
-        svg.appendChild(makeSvgEl("circle", { cx: it.x2, cy: it.y2, r: 16, fill: col }));
+        svg.appendChild(makeSvgEl("line", { x1: it.x1, y1: it.y1, x2: it.x2, y2: it.y2, stroke: col, "stroke-width": 8, "stroke-linecap": "round" }));
+        svg.appendChild(makeSvgEl("circle", { cx: it.x2, cy: it.y2, r: 12, fill: col }));
       } else if (it.kind === "highlight") {
-        svg.appendChild(makeSvgEl("rect", { x: it.x1, y: it.y1, width: Math.max(10, it.x2 - it.x1), height: Math.max(10, it.y2 - it.y1), fill: "rgba(56,189,248,.12)", stroke: "#38bdf8", "stroke-width": 8, rx: 14 }));
+        svg.appendChild(makeSvgEl("rect", { x: it.x1, y: it.y1, width: Math.max(10, it.x2 - it.x1), height: Math.max(10, it.y2 - it.y1), fill: "rgba(64,178,232,.12)", stroke: "#40b2e8", "stroke-width": 6, rx: 14 }));
       }
     });
   }
-  async function refresh() {
-    const s = await api("/api/status");
-    $("taskTitle").textContent = s.title || "PineDive";
-    $("sayLine").textContent = (s.say_text || "") + (s.status_message ? " · " + s.status_message : "");
-    $("privInfo").textContent = "隐私黑块: " + (s.privacy_redactions || 0) + " · 控件: #" + (s.element_count || 0) + " · 来源: " + (s.source || "");
-    document.querySelectorAll("#modeBar button").forEach((b) => b.classList.toggle("on", b.dataset.mode === s.mode));
-    const list = $("logList");
-    while (list.firstChild) list.removeChild(list.firstChild);
-    (s.action_log || []).forEach((item) => {
-      const row = document.createElement("div");
-      row.className = "row " + (item.risk || "safe");
-      const tag = document.createElement("span");
-      tag.className = "tag";
-      tag.textContent = item.verb;
-      const txt = document.createElement("span");
-      txt.textContent = item.text;
-      row.appendChild(tag); row.appendChild(txt); list.appendChild(row);
-    });
-    if (s.pending_action) {
-      $("confirmBox").style.display = "flex";
-      $("confirmMsg").textContent = "高危待确认: " + s.pending_action.display_zh;
-    } else {
-      $("confirmBox").style.display = "none";
-    }
-    renderInk(s.ink_items);
-    $("screenImg").src = "/api/screen.jpg?t=" + Date.now();
+  function preloadScreen() {
+    const src = "/api/screen.jpg?t=" + Date.now();
+    const loader = new Image();
+    loader.onload = () => {
+      $("screenImg").src = src;
+      $("imgFallback").classList.remove("is-show");
+    };
+    loader.onerror = () => { $("imgFallback").classList.add("is-show"); };
+    loader.src = src;
   }
-  $("runBtn").addEventListener("click", async () => {
+  async function refresh() {
+    try {
+      const s = await api("/api/status");
+      $("statePill").textContent = s.mode_label || s.mode || "就绪";
+      $("taskTitle").textContent = s.title || "PineDive";
+      $("sayLine").textContent = (s.say_text || "") + (s.status_message ? " · " + s.status_message : "");
+      $("privInfo").textContent = "隐私黑块: " + (s.privacy_redactions || 0) + " · 控件: " + (s.element_count || 0) + " 项 · 来源: " + (s.source || "-");
+      document.querySelectorAll("#modeBar button").forEach((b) => {
+        const isOn = b.dataset.mode === s.mode;
+        b.className = isOn ? "ps-btn ps-btn--sm ps-btn--active" : "ps-btn ps-btn--sm ps-btn--ghost";
+      });
+      const list = $("logList");
+      while (list.firstChild) list.removeChild(list.firstChild);
+      const logs = s.action_log || [];
+      if (!logs.length) {
+        const em = document.createElement("div");
+        em.className = "ps-empty";
+        em.textContent = "暂无执行步骤，在上方输入指令或切换模式开始规划";
+        list.appendChild(em);
+      } else {
+        logs.forEach((item) => {
+          const row = document.createElement("div");
+          row.className = "pd-row " + (item.risk || "safe");
+          const tag = document.createElement("span");
+          tag.className = "pd-tag";
+          const vUp = String(item.verb || "").toUpperCase();
+          tag.textContent = VERB_ZH[vUp] || item.verb;
+          const txt = document.createElement("span");
+          txt.textContent = item.text;
+          row.appendChild(tag); row.appendChild(txt); list.appendChild(row);
+        });
+      }
+      if (s.pending_action) {
+        $("confirmBox").classList.add("is-open");
+        $("confirmMsg").textContent = "高危待确认：" + s.pending_action.display_zh;
+      } else {
+        $("confirmBox").classList.remove("is-open");
+      }
+      renderInk(s.ink_items);
+      preloadScreen();
+    } catch (_) {
+      $("statePill").textContent = "离线";
+    }
+  }
+  async function runTask() {
     const r = await api("/api/task", "POST", { utterance: $("promptInput").value.trim() });
     toast(r.awaiting_confirmation ? "高危动作等待确认" : "已完成流式规划");
     refresh();
-  });
+  }
+  $("runBtn").addEventListener("click", runTask);
+  $("promptInput").addEventListener("keydown", (e) => { if (e.key === "Enter") runTask(); });
   $("clearBtn").addEventListener("click", async () => { await api("/api/clear_ink", "POST", {}); refresh(); });
   $("stopBtn").addEventListener("click", async () => { await api("/api/stop", "POST", { reason: "web_stop" }); toast("已急停并回桌面"); refresh(); });
   $("approveBtn").addEventListener("click", async () => { await api("/api/confirm", "POST", { approved: true }); refresh(); });
@@ -258,10 +326,8 @@ COMPANION_HTML = r"""<!doctype html>
   refresh();
   setInterval(refresh, 2500);
 })();
-</script>
-</body>
-</html>
-"""
+</script></body></html>"""
+)
 
 
 class _BgHttpServer:

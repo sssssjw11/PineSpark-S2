@@ -63,6 +63,7 @@ from pinecore.ui import (  # noqa: E402
     TouchFeedback,
     compute_contain_rect,
     draw_button,
+    draw_panel,
     draw_pill,
     draw_progress_bar,
     draw_rounded_rect,
@@ -73,6 +74,8 @@ from pinecore.ui import (  # noqa: E402
     layout_bottom_bar,
     load_board_font,
     make_color,
+    soft_border,
+    soft_surface,
     wrap_text,
 )
 
@@ -328,59 +331,20 @@ def render_sketch_frame(
 
     canvas.draw_rect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, color=make_color(THEME["bg"]), thickness=-1)
 
-    # 顶栏：薄荷绿竖标 + 模式胶囊 + DEMO纸/来源 + FPS
+    # 顶栏：薄荷绿竖标 + ≤2 枚无框柔底微标（DEMO 降为柔和暗黄轻标签）
     pills: List[dict[str, object]] = [
-        {
-            "text": mode.label,
-            "fill": THEME["surface_alt"],
-            "border": SKETCH_ACCENT,
-            "fg": SKETCH_ACCENT,
-            "scale": 0.70,
-        }
+        {"text": mode.label, "dot_rgb": SKETCH_ACCENT, "scale": 0.66}
     ]
     if is_demo_paper:
-        pills.append(
-            {
-                "text": "DEMO纸",
-                "fill": THEME["warn"],
-                "border": THEME["warn"],
-                "fg": (10, 13, 18),
-                "scale": 0.66,
-            }
-        )
-    if mode == SketchMode.GAZE and gaze_state is not None:
+        pills.append({"text": "示范纸", "fill": soft_surface(THEME["warn"], 0.16), "fg": THEME["warn"], "scale": 0.64})
+    elif mode == SketchMode.GAZE and gaze_state is not None:
         v_col = SKETCH_ACCENT if gaze_state.voice_active else THEME["muted"]
-        pills.append(
-            {
-                "text": "麦已激活" if gaze_state.voice_active else "静音守护",
-                "fill": THEME["surface_alt"],
-                "border": v_col,
-                "fg": v_col,
-                "dot_rgb": v_col,
-                "scale": 0.68,
-            }
-        )
+        pills.append({"text": "麦已激活" if gaze_state.voice_active else "静音守护", "dot_rgb": v_col, "scale": 0.64})
     elif ink_pending:
-        pills.append(
-            {
-                "text": "新墨待稳",
-                "fill": THEME["warn"],
-                "border": THEME["warn"],
-                "fg": (10, 13, 18),
-                "scale": 0.68,
-            }
-        )
+        pills.append({"text": "新墨待稳", "fill": soft_surface(THEME["warn"], 0.16), "fg": THEME["warn"], "scale": 0.64})
     else:
         src_lbl = "已建图" if (mode == SketchMode.SANDBOX and world is not None) else format_compile_source_label(compile_source)
-        pills.append(
-            {
-                "text": _first_line(src_lbl, 9.5),
-                "fill": THEME["surface_alt"],
-                "border": SKETCH_ACCENT if (mode == SketchMode.SANDBOX and world is not None) else THEME["border"],
-                "fg": SKETCH_ACCENT if (mode == SketchMode.SANDBOX and world is not None) else THEME["text"],
-                "scale": 0.68,
-            }
-        )
+        pills.append({"text": _first_line(src_lbl, 9.5), "dot_rgb": SKETCH_ACCENT if (mode == SketchMode.SANDBOX and world is not None) else THEME["border"], "scale": 0.64})
     draw_top_bar(
         canvas,
         "PineSketch",
@@ -390,25 +354,27 @@ def render_sketch_frame(
         height=44,
     )
 
-    # 主视窗：严格 FIT_CONTAIN 子矩形对齐
-    canvas.draw_rect(VIEW_RECT.x, VIEW_RECT.y, VIEW_RECT.w, VIEW_RECT.h, color=make_color(THEME["black"]), thickness=-1)
+    # 主视窗：surface 暗灰托板托住微缩白纸，彻底消灭死黑直撞惨白纸面；为顶部控件标签预留呼吸带
+    canvas.draw_rect(VIEW_RECT.x, VIEW_RECT.y, VIEW_RECT.w, VIEW_RECT.h, color=make_color(THEME["bg"]), thickness=-1)
     src_w = bg_img.width() if (bg_img is not None and hasattr(bg_img, "width")) else 640
     src_h = bg_img.height() if (bg_img is not None and hasattr(bg_img, "height")) else 480
-    img_rect = compute_contain_rect(src_w, src_h, VIEW_RECT) if not bg_is_preresized else Rect(
-        x=VIEW_RECT.x + (VIEW_RECT.w - src_w) // 2,
-        y=VIEW_RECT.y + (VIEW_RECT.h - src_h) // 2,
-        w=src_w,
-        h=src_h,
-    )
+    paper_box = Rect(VIEW_RECT.x + 124, VIEW_RECT.y + 20, VIEW_RECT.w - 248, VIEW_RECT.h - 28) if mode == SketchMode.SANDBOX else Rect(VIEW_RECT.x + 124, VIEW_RECT.y + 18, VIEW_RECT.w - 248, VIEW_RECT.h - 26)
+    img_rect = compute_contain_rect(src_w, src_h, paper_box)
+    if mode in (SketchMode.UI, SketchMode.SANDBOX, SketchMode.GAZE):
+        # 精密画板暗托板（GAZE 模式亦同步暗框消除死黑直撞）
+        draw_panel(canvas, img_rect.x - 10, VIEW_RECT.y + 6, img_rect.w + 20, VIEW_RECT.h - 12, radius=10, elevated=False)
     if bg_img is not None:
-        if bg_is_preresized:
-            canvas.draw_image(img_rect.x, img_rect.y, bg_img)
+        if mode in (SketchMode.UI, SketchMode.SANDBOX):
+            resized = bg_img.resize(img_rect.w, img_rect.h, fit=image.Fit.FIT_CONTAIN)
+            canvas.draw_image(img_rect.x, img_rect.y, resized)
+        elif bg_is_preresized:
+            f_rect = Rect(VIEW_RECT.x + (VIEW_RECT.w - src_w) // 2, VIEW_RECT.y + (VIEW_RECT.h - src_h) // 2, src_w, src_h)
+            canvas.draw_image(f_rect.x, f_rect.y, bg_img)
         else:
             resized = bg_img.resize(VIEW_RECT.w, VIEW_RECT.h, fit=image.Fit.FIT_CONTAIN)
             canvas.draw_image(VIEW_RECT.x, VIEW_RECT.y, resized)
     if mode in (SketchMode.UI, SketchMode.SANDBOX):
-        canvas.draw_rect(img_rect.x, img_rect.y, img_rect.w, img_rect.h, color=make_color(THEME["border_soft"]), thickness=1)
-        draw_viewfinder_corners(canvas, img_rect.x, img_rect.y, img_rect.w, img_rect.h, color=SKETCH_ACCENT, length=14, thickness=1, inset=3)
+        canvas.draw_rect(img_rect.x, img_rect.y, img_rect.w, img_rect.h, color=make_color(THEME["border"]), thickness=1)
 
     def _c2v(u: float, v: float) -> Tuple[int, int]:
         return (
@@ -425,20 +391,22 @@ def render_sketch_frame(
             is_hover = hover_ctrl.last_hovered_id == ctrl.control_id
             box_col = SKETCH_ACCENT if is_hover else THEME["accent"]
             draw_rounded_rect(canvas, x1, y1, bw, bh, 6, border=box_col, border_thickness=3 if is_hover else 2)
-            # 顶部圆角标签胶囊
-            pill_w = max(54, min(bw, 108))
+            # 控件标签整齐悬浮在纸面控件框正上方，避免压盖 PAPER 标题
+            pill_w = max(52, min(bw + 6, 98))
+            label_y = max(VIEW_RECT.y + 8, y1 - 22)
             draw_pill(
                 canvas,
                 x1,
-                max(img_rect.y + 2, y1 - 22),
+                label_y,
                 pill_w,
-                20,
-                _first_line(ctrl.label, 9.0),
+                19,
+                _first_line(ctrl.label, 8.5),
                 fill=box_col if is_hover else THEME["surface"],
-                border=box_col,
+                border=None,
                 fg=(10, 13, 18) if is_hover else THEME["text"],
                 dot_rgb=(10, 13, 18) if is_hover else box_col,
-                scale=0.62,
+                scale=0.58,
+                radius=5,
             )
             # 悬停圆角充能进度条
             if is_hover and hover_ctrl.active_progress > 0.02:
@@ -515,125 +483,110 @@ def render_sketch_frame(
             now_ts=now_ts,
         )
 
-        # 左侧圆角重力罗盘卡
-        left_w = max(92, img_rect.x - 12)
-        draw_rounded_rect(canvas, 6, VIEW_RECT.y + 10, left_w, 162, 10, fill=THEME["surface"], border=THEME["border"], border_thickness=1)
-        _safe_text(canvas, 14, VIEW_RECT.y + 18, "重力罗盘", THEME["muted"], scale=0.60)
-        gcx = 6 + left_w // 2
-        gcy = VIEW_RECT.y + 62
+        # 左侧重力罗盘卡垂直拉通与画板等高（彻底消灭左下角 150px 黑洞）
+        left_w = max(106, img_rect.x - 28)
+        draw_panel(canvas, 10, VIEW_RECT.y + 6, left_w, VIEW_RECT.h - 12, radius=10, accent_bar=SKETCH_ACCENT)
+        _safe_text(canvas, 22, VIEW_RECT.y + 18, "重力罗盘", THEME["muted"], scale=0.62)
+        gcx = 10 + left_w // 2
+        gcy = VIEW_RECT.y + 76
         g_norm = max(1e-3, (world.gx * world.gx + world.gy * world.gy) ** 0.5)
-        gdx = round(world.gx / g_norm * 22)
-        gdy = round(world.gy / g_norm * 22)
-        canvas.draw_circle(gcx, gcy, 27, color=make_color(THEME["border"]), thickness=1)
-        canvas.draw_line(gcx - 27, gcy, gcx - 22, gcy, color=make_color(THEME["muted"]), thickness=1)
-        canvas.draw_line(gcx + 22, gcy, gcx + 27, gcy, color=make_color(THEME["muted"]), thickness=1)
-        canvas.draw_line(gcx, gcy - 27, gcx, gcy - 22, color=make_color(THEME["muted"]), thickness=1)
-        canvas.draw_line(gcx, gcy + 22, gcx, gcy + 27, color=make_color(THEME["muted"]), thickness=1)
-        canvas.draw_line(gcx, gcy, gcx + gdx, gcy + gdy, color=make_color(THEME["warn"]), thickness=3)
+        gdx = round(world.gx / g_norm * 26)
+        gdy = round(world.gy / g_norm * 26)
+        canvas.draw_circle(gcx, gcy, 32, color=make_color(THEME["border"]), thickness=1)
+        canvas.draw_line(gcx - 32, gcy, gcx - 26, gcy, color=make_color(THEME["muted"]), thickness=1)
+        canvas.draw_line(gcx + 26, gcy, gcx + 32, gcy, color=make_color(THEME["muted"]), thickness=1)
+        canvas.draw_line(gcx, gcy - 32, gcx, gcy - 26, color=make_color(THEME["muted"]), thickness=1)
+        canvas.draw_line(gcx, gcy + 26, gcx, gcy + 32, color=make_color(THEME["muted"]), thickness=1)
+        canvas.draw_line(gcx, gcy, gcx + gdx, gcy + gdy, color=make_color(THEME["warn"]), thickness=2)
         canvas.draw_circle(gcx + gdx, gcy + gdy, 3, color=make_color(SKETCH_ACCENT), thickness=-1)
-        _safe_text(canvas, 14, VIEW_RECT.y + 98, f"倾 {roll_deg:+.1f}°", THEME["accent"], scale=0.64)
-        draw_pill(canvas, 12, VIEW_RECT.y + 118, left_w - 12, 20, f"通关 {world.player.goals_reached}", fill=THEME["surface_alt"], border=SKETCH_ACCENT, fg=SKETCH_ACCENT, scale=0.60)
-        draw_pill(canvas, 12, VIEW_RECT.y + 144, left_w - 12, 20, f"重生 {world.player.respawns}", fill=THEME["surface_alt"], border=THEME["border"], fg=THEME["muted"], scale=0.60)
+        _safe_text(canvas, 22, VIEW_RECT.y + 124, f"倾角 {roll_deg:+.1f}°", THEME["text"], scale=0.70)
+        canvas.draw_line(22, VIEW_RECT.y + 152, 10 + left_w - 12, VIEW_RECT.y + 152, color=make_color(THEME["border_soft"]), thickness=1)
+        _safe_text(canvas, 22, VIEW_RECT.y + 166, "通关", THEME["muted"], scale=0.58)
+        _safe_text(canvas, 10 + left_w - 36, VIEW_RECT.y + 162, f"{world.player.goals_reached:02d}", SKETCH_ACCENT, scale=0.88)
+        _safe_text(canvas, 22, VIEW_RECT.y + 204, "重生", THEME["muted"], scale=0.58)
+        _safe_text(canvas, 10 + left_w - 36, VIEW_RECT.y + 200, f"{world.player.respawns:02d}", THEME["text"], scale=0.88)
+        canvas.draw_line(22, VIEW_RECT.y + 242, 10 + left_w - 12, VIEW_RECT.y + 242, color=make_color(THEME["border_soft"]), thickness=1)
+        _safe_text(canvas, 22, VIEW_RECT.y + 258, "倾斜机身控重力", THEME["muted"], scale=0.56)
 
     elif mode == SketchMode.GAZE and gaze_state is not None:
         ring_col = SKETCH_ACCENT if gaze_state.voice_active else (THEME["warn"] if gaze_state.looking_at_cam else THEME["muted"])
         cx = VIEW_RECT.x + VIEW_RECT.w // 2
-        cy = VIEW_RECT.y + 98
-        # 双层刻度雷达圆环（留足与下方仪表卡的呼吸间距）
-        canvas.draw_circle(cx, cy, 74, color=make_color(THEME["border"]), thickness=1)
-        canvas.draw_circle(cx, cy, 62, color=make_color(ring_col), thickness=3)
-        for i in range(16):
-            ang = i * (math.pi / 8.0)
-            r0 = 65 if i % 4 == 0 else 68
-            r1 = 76 if i % 4 == 0 else 73
+        cy = VIEW_RECT.y + 114
+        # 细腻单细注视环 + 4 向精密刻度线
+        canvas.draw_circle(cx, cy, 66, color=make_color(ring_col), thickness=2)
+        for i in range(4):
+            ang = i * (math.pi / 2.0)
             canvas.draw_line(
-                cx + round(r0 * math.cos(ang)),
-                cy + round(r0 * math.sin(ang)),
-                cx + round(r1 * math.cos(ang)),
-                cy + round(r1 * math.sin(ang)),
-                color=make_color(ring_col if i % 4 == 0 else THEME["border"]),
-                thickness=2 if i % 4 == 0 else 1,
+                cx + round(66 * math.cos(ang)),
+                cy + round(66 * math.sin(ang)),
+                cx + round(78 * math.cos(ang)),
+                cy + round(78 * math.sin(ang)),
+                color=make_color(ring_col),
+                thickness=2,
             )
         center_txt = "已开口注视" if gaze_state.voice_active else ("正视静音" if gaze_state.looking_at_cam else "未注视保护")
-        draw_pill(canvas, cx - 62, cy - 14, 124, 28, center_txt, fill=THEME["surface"], border=ring_col, fg=ring_col, dot_rgb=ring_col, scale=0.72)
+        draw_pill(canvas, cx - 58, cy - 13, 116, 26, center_txt, fill=THEME["surface"], border=None, fg=THEME["text"], dot_rgb=ring_col, scale=0.66, radius=6)
 
-        # 下方圆角仪表卡 + 动态唇动能量柱状电平条（含深灰背景满槽与阈值红线）
-        card_x, card_y, card_w, card_h = 18, VIEW_RECT.y + 200, VIEW_RECT.w - 36, 94
-        draw_rounded_rect(canvas, card_x, card_y, card_w, card_h, 10, fill=THEME["surface"], border=ring_col, border_thickness=1)
+        # 底部贴边紧凑 62px 暗条 + 16 格离散 LED 唇动电平表 + 白色竖向阈值刻度
+        card_x, card_y, card_w, card_h = 10, VIEW_RECT.y2 - 66, VIEW_RECT.w - 20, 62
+        draw_panel(canvas, card_x, card_y, card_w, card_h, radius=8, accent_bar=ring_col)
         _safe_text(
             canvas,
-            card_x + 14,
+            card_x + 16,
             card_y + 8,
-            f"Yaw {gaze_state.yaw_deg:+.1f}°  ·  Pitch {gaze_state.pitch_deg:+.1f}°  ·  唇开合 {gaze_state.lip_opening:.2f}  ·  方差 {gaze_state.lip_variance:.4f}",
-            THEME["text"],
-            scale=0.66,
+            f"Yaw {gaze_state.yaw_deg:+.1f}° · Pitch {gaze_state.pitch_deg:+.1f}° · 唇开合 {gaze_state.lip_opening:.2f}",
+            THEME["muted"],
+            scale=0.60,
         )
-        # 唇动能量柱状电平条（16 格，含满高背景槽）
-        meter_x = card_x + 14
-        meter_y = card_y + 34
-        meter_w = 256
-        meter_h = 28
+        meter_x, meter_y, meter_w, meter_h = card_x + 16, card_y + 30, 320, 20
         bars = 16
-        bw_bar = max(6, (meter_w - (bars - 1) * 4) // bars)
+        bw_bar = max(8, (meter_w - (bars - 1) * 4) // bars)
         hist = list(lip_history) if lip_history else []
         for idx in range(bars):
             bx_bar = meter_x + idx * (bw_bar + 4)
-            draw_rounded_rect(canvas, bx_bar, meter_y, bw_bar, meter_h, 2, fill=THEME["surface_alt"])
+            draw_rounded_rect(canvas, bx_bar, meter_y, bw_bar, meter_h, 2, fill=THEME["inset"])
             val = hist[-bars + idx] if idx >= bars - len(hist) else gaze_state.lip_opening * 0.5
-            norm = max(0.08, min(1.0, float(val) / 0.16))
-            bh_bar = max(3, round(norm * meter_h))
-            bar_col = SKETCH_ACCENT if norm >= 0.42 else (THEME["warn"] if norm >= 0.25 else THEME["border"])
-            draw_rounded_rect(
-                canvas,
-                bx_bar,
-                meter_y + meter_h - bh_bar,
-                bw_bar,
-                bh_bar,
-                2,
-                fill=bar_col,
-            )
-        # 阈值参考线穿越柱槽 + 小字刻度
-        thr_y = meter_y + meter_h - round(0.42 * meter_h)
-        canvas.draw_line(meter_x - 3, thr_y, meter_x + meter_w + 2, thr_y, color=make_color(THEME["danger"]), thickness=1)
-        _safe_text(canvas, meter_x + meter_w + 8, thr_y - 7, "阈值", THEME["danger"], scale=0.56)
-        _safe_text(canvas, meter_x + meter_w + 48, meter_y + 6, _first_line(gaze_state.reason, 22), ring_col, scale=0.68)
-        _safe_text(canvas, card_x + 14, card_y + 70, "唇动能量电平（红线为开口活跃阈值）", THEME["muted"], scale=0.60)
+            norm = max(0.0, min(1.0, float(val) / 0.16))
+            lit = norm >= 0.42
+            bh_bar = max(3, round(norm * meter_h)) if norm > 0.02 else 0
+            if bh_bar > 0:
+                draw_rounded_rect(canvas, bx_bar, meter_y + meter_h - bh_bar, bw_bar, bh_bar, 2, fill=SKETCH_ACCENT if lit else THEME["surface_hi"])
+        # 清晰白色竖向阈值刻度线
+        thr_x = meter_x + round(meter_w * 0.42)
+        canvas.draw_line(thr_x, meter_y - 3, thr_x, meter_y + meter_h + 3, color=make_color(THEME["text"]), thickness=2)
+        _safe_text(canvas, meter_x + meter_w + 16, meter_y + 2, _first_line(gaze_state.reason, 26), THEME["text"], scale=0.64)
 
-    # 圆角信息条
-    draw_rounded_rect(canvas, INFO_RECT.x, INFO_RECT.y, INFO_RECT.w, INFO_RECT.h, 9, fill=THEME["surface"], border=THEME["border_soft"], border_thickness=1)
-    canvas.draw_circle(INFO_RECT.x + 16, INFO_RECT.y + 15, 4, color=make_color(SKETCH_ACCENT), thickness=-1)
-    _safe_text(canvas, INFO_RECT.x + 28, INFO_RECT.y + 5, _first_line(status_text, 40), THEME["text"], scale=0.76)
+    # 圆角信息条（去除工程师内存文案）
+    draw_panel(canvas, INFO_RECT.x, INFO_RECT.y, INFO_RECT.w, INFO_RECT.h, radius=9)
+    canvas.draw_rect(INFO_RECT.x + 14, INFO_RECT.y + 10, 2, 12, color=make_color(SKETCH_ACCENT), thickness=-1)
+    _safe_text(canvas, INFO_RECT.x + 24, INFO_RECT.y + 5, _first_line(status_text, 44), THEME["text"], scale=0.72)
     _safe_text(
         canvas,
-        INFO_RECT.x + 28,
+        INFO_RECT.x + 24,
         INFO_RECT.y + 27,
-        f"白纸即系统  ·  已触发 {len(hover_ctrl.trigger_log)} 次  ·  模式切换自动回收模型内存",
+        f"白纸即系统  ·  已触发 {len(hover_ctrl.trigger_log)} 次",
         THEME["muted"],
-        scale=0.65,
+        scale=0.62,
     )
 
-    # 底排模式按钮
+    # 底排模式按钮：「重编译」担任唯一实心主 CTA，「退出」强锁 exit
     active_action = {SketchMode.UI: "mode_ui", SketchMode.SANDBOX: "mode_sandbox", SketchMode.GAZE: "mode_gaze"}[mode]
     for btn in buttons:
         is_pressed = bool(feedback and feedback.is_pressed(btn.action, now_ts))
         if btn.action == "quit":
-            draw_button(canvas, btn, variant="danger_outline", accent=THEME["danger"], pressed=is_pressed)
+            draw_button(canvas, btn, variant="exit", accent=SKETCH_ACCENT, pressed=is_pressed)
+        elif btn.action == "recompile":
+            draw_button(canvas, btn, variant="primary", accent=SKETCH_ACCENT, pressed=is_pressed)
         elif btn.action == "toggle_demo":
-            draw_button(
-                canvas,
-                btn,
-                variant="active" if is_demo_paper else "secondary",
-                accent=THEME["warn"],
-                pressed=is_pressed,
-            )
+            draw_button(canvas, btn, variant="active" if is_demo_paper else "secondary", accent=THEME["warn"], pressed=is_pressed)
         elif btn.action == active_action:
             draw_button(canvas, btn, variant="active", accent=SKETCH_ACCENT, pressed=is_pressed)
         else:
             draw_button(canvas, btn, variant="secondary", accent=SKETCH_ACCENT, pressed=is_pressed)
 
     if toast is not None:
-        # UI 模式把 Toast 放在底部留白带，避免遮挡上方 4 个手绘控件框的蓝色标题胶囊
-        toast_y = 310 if mode == SketchMode.UI else 54
+        # UI 模式把 Toast 下沉至画布下方留白区，避免压盖顶部 4 个手绘控件标签与重复标题
+        toast_y = 304 if mode == SketchMode.UI else 50
         draw_toast(canvas, toast, now=now_ts, y=toast_y)
 
 

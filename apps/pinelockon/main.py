@@ -40,6 +40,7 @@ from pinecore.ui import (  # noqa: E402
     TouchFeedback,
     TouchGestureTracker,
     draw_button,
+    draw_panel,
     draw_pill,
     draw_rounded_rect,
     draw_toast,
@@ -49,6 +50,8 @@ from pinecore.ui import (  # noqa: E402
     layout_bottom_bar,
     load_board_font,
     make_color,
+    soft_border,
+    soft_surface,
     wrap_text,
 )
 
@@ -317,21 +320,8 @@ class PineLockOnApp:
             "PineLockOn",
             accent=LOCK_ACCENT,
             pills=[
-                {
-                    "text": state_txt,
-                    "fill": THEME["surface_alt"],
-                    "border": state_col,
-                    "fg": state_col,
-                    "dot_rgb": state_col,
-                    "scale": 0.62,
-                },
-                {
-                    "text": st.preset_label,
-                    "fill": THEME["bg"],
-                    "border": THEME["border"],
-                    "fg": THEME["text"],
-                    "scale": 0.62,
-                },
+                {"text": state_txt, "dot_rgb": state_col, "scale": 0.64},
+                {"text": st.preset_label, "dot_rgb": THEME["border"], "scale": 0.64},
             ],
             fn_hint="[Fn]锁定",
             telemetry=self.telemetry.temp_badge(),
@@ -344,41 +334,36 @@ class PineLockOnApp:
                 view_img = cam_img.resize(SCREEN_WIDTH, VIEW_H)
                 canvas.draw_image(0, VIEW_Y, view_img)
             except Exception:
-                canvas.draw_rect(0, VIEW_Y, SCREEN_WIDTH, VIEW_H, color=make_color((14, 19, 28)), thickness=-1)
+                canvas.draw_rect(0, VIEW_Y, SCREEN_WIDTH, VIEW_H, color=make_color(THEME["inset"]), thickness=-1)
         else:
-            canvas.draw_rect(0, VIEW_Y, SCREEN_WIDTH, VIEW_H, color=make_color((14, 19, 28)), thickness=-1)
+            canvas.draw_rect(0, VIEW_Y, SCREEN_WIDTH, VIEW_H, color=make_color(THEME["inset"]), thickness=-1)
 
-        # 映射 640×480 坐标 -> (640, VIEW_H) 视野框
+        # 映射 640×480 坐标 -> (640, VIEW_H) 视野框（去双写红胶囊，改右上角无框微字）
         sy = VIEW_H / 480.0
         fx, fy, fw, fh = st.fence
         fence_col = THEME["danger"] if is_alert else THEME["ok"]
-        draw_rounded_rect(canvas, fx, VIEW_Y + round(fy * sy), fw, round(fh * sy), 8, border=fence_col, border_thickness=2)
-        draw_pill(
-            canvas,
-            fx + 8,
-            VIEW_Y + round(fy * sy) + 6,
-            106,
-            20,
-            "警戒围栏!" if is_alert else "安全电子围栏",
-            fill=THEME["surface"],
-            border=fence_col,
-            fg=fence_col,
-            scale=0.54,
-        )
+        draw_rounded_rect(canvas, fx, VIEW_Y + round(fy * sy), fw, round(fh * sy), 8, border=fence_col, border_thickness=1 if not is_alert else 2)
+        _safe_text(canvas, fx + fw - 66, VIEW_Y + round(fy * sy) + 6, "围栏警戒" if is_alert else "电子围栏", fence_col, scale=0.58)
 
-        # 目标轨迹尾迹
+        # 目标运动轨迹：3 段亮度衰减雷达余晖（旧暗灰黄 -> 新亮琥珀 + 末端小圆点）
         trail_pts = list(self.sentinel.trail)
+        n_tr = max(1, len(trail_pts) - 1)
         for i in range(1, len(trail_pts)):
             p0 = trail_pts[i - 1]
             p1 = trail_pts[i]
+            frac = i / n_tr
+            t_col = THEME["border"] if frac < 0.34 else (soft_border(LOCK_ACCENT, 0.58) if frac < 0.7 else LOCK_ACCENT)
             canvas.draw_line(
                 p0[0],
                 VIEW_Y + round(p0[1] * sy),
                 p1[0],
                 VIEW_Y + round(p1[1] * sy),
-                color=make_color(LOCK_ACCENT),
-                thickness=2,
+                color=make_color(t_col),
+                thickness=1 if frac < 0.5 else 2,
             )
+        if trail_pts:
+            lp = trail_pts[-1]
+            canvas.draw_circle(lp[0], VIEW_Y + round(lp[1] * sy), 3, color=make_color(LOCK_ACCENT), thickness=-1)
 
         # 目标锁定框
         if st.bbox is not None:
@@ -386,56 +371,67 @@ class PineLockOnApp:
             ry = VIEW_Y + round(by * sy)
             rh = max(18, round(bh * sy))
             box_col = THEME["danger"] if is_alert else LOCK_ACCENT
-            draw_viewfinder_corners(canvas, bx, ry, bw, rh, color=box_col, length=20, thickness=3)
+            draw_viewfinder_corners(canvas, bx, ry, bw, rh, color=box_col, length=18, thickness=2)
             cx = bx + bw // 2
             cy = ry + rh // 2
-            canvas.draw_circle(cx, cy, 4, color=make_color(box_col), thickness=-1)
-            badge_lbl = f"膨胀{st.area_ratio:.2f}×" if st.area_ratio >= 1.25 else f"偏移{st.displacement_px:.0f}px"
+            canvas.draw_circle(cx, cy, 3, color=make_color(box_col), thickness=-1)
+            badge_lbl = f"膨胀 {st.area_ratio:.2f}×" if st.area_ratio >= 1.25 else f"偏移 {st.displacement_px:.0f}px"
+            pill_x = max(fx + 6, min(fx + fw - 102, bx))
             draw_pill(
                 canvas,
-                max(6, min(SCREEN_WIDTH - 108, bx)),
+                pill_x,
                 max(VIEW_Y + 4, ry - 24),
-                100,
+                96,
                 20,
                 badge_lbl,
                 fill=THEME["surface"],
-                border=box_col,
+                border=None,
                 fg=box_col,
+                dot_rgb=box_col,
                 scale=0.56,
+                radius=5,
             )
         else:
-            # 未锁定时画居中提示准星
-            draw_viewfinder_corners(canvas, 250, VIEW_Y + 92, 140, 128, color=THEME["muted"], length=22, thickness=2)
+            draw_viewfinder_corners(canvas, 250, VIEW_Y + 92, 140, 128, color=THEME["muted"], length=20, thickness=1)
             _safe_text(canvas, 240, VIEW_Y + 148, "点任意位置锁定目标", THEME["text"], scale=0.66)
 
-        # 底部状态与监控台信息条
-        draw_rounded_rect(canvas, FOOT_RECT.x, FOOT_RECT.y, FOOT_RECT.w, FOOT_RECT.h, 10, fill=THEME["surface"], border=state_col if is_alert else THEME["border_soft"], border_thickness=1)
-        alert_txt = st.active_alert.message if st.active_alert else self._msg
-        _safe_text(canvas, FOOT_RECT.x + 12, FOOT_RECT.y + 8, _first_line(alert_txt, 44.0), THEME["danger"] if is_alert else THEME["text"], scale=0.66)
+        # 底部状态与监控台信息条（清晰区分告警触发值与实时遥测值）
+        draw_panel(canvas, FOOT_RECT.x, FOOT_RECT.y, FOOT_RECT.w, FOOT_RECT.h, radius=10, accent_bar=state_col if is_alert else LOCK_ACCENT)
+        if st.active_alert:
+            alert_txt = f"触发：{st.active_alert.message}"
+        else:
+            alert_txt = self._msg
+        _safe_text(canvas, FOOT_RECT.x + 18, FOOT_RECT.y + 8, _first_line(alert_txt, 46.0), THEME["danger"] if is_alert else THEME["text"], scale=0.66)
         _safe_text(
             canvas,
-            FOOT_RECT.x + 12,
+            FOOT_RECT.x + 18,
             FOOT_RECT.y + 28,
-            f"面积倍率 {st.area_ratio:.2f}× · 偏移 {st.displacement_px:.0f}px · 监控台 {self.web_url}",
+            f"实时面积 {st.area_ratio:.2f}× · 实时偏移 {st.displacement_px:.0f}px · 监控台 {self.web_url}",
             THEME["muted"],
-            scale=0.56,
+            scale=0.58,
         )
 
-        # 底栏 6 键
+        # 底栏 6 键：退出强锁 exit；米家开降级低噪激活态；仅锁中央担任主 CTA
         canvas.draw_rect(0, 418, SCREEN_WIDTH, SCREEN_HEIGHT - 418, color=make_color(THEME["surface"]), thickness=-1)
         canvas.draw_line(0, 418, SCREEN_WIDTH, 418, color=make_color(THEME["border_soft"]), thickness=1)
         for rect in buttons:
             if rect.action == "quit":
-                var = "danger_outline"
+                var = "exit"
+                b_acc = LOCK_ACCENT
             elif rect.action == "arm_center":
-                var = "primary"
+                var = "primary" if st.state != "tracking" else "active"
+                b_acc = LOCK_ACCENT
             elif rect.action == "toggle_mijia":
-                var = "active" if self.mijia_link else "secondary"
+                var = "secondary"
+                b_acc = THEME["ok"] if self.mijia_link else THEME["muted"]
             else:
                 var = "secondary"
-            draw_button(canvas, rect, accent=LOCK_ACCENT, variant=var, pressed=self.feedback.is_pressed(rect.action), scale=0.68)
+                b_acc = LOCK_ACCENT
+            draw_button(canvas, rect, accent=b_acc, variant=var, pressed=self.feedback.is_pressed(rect.action), scale=0.68)
 
-        draw_toast(canvas, self.toast, y=54)
+        # 画面内仅保留非告警态轻提示 Toast，告警态不叠双红胶囊
+        if not is_alert:
+            draw_toast(canvas, self.toast, y=50)
 
     def run_dry(self, smoke_sec: float = 0.05) -> int:
         self.sentinel.set_preset("boil_watch")

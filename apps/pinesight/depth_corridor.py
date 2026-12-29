@@ -206,19 +206,19 @@ def distance_to_turbo_rgb(
     min_m: float = 0.35,
     max_m: float = 5.0,
 ) -> Tuple[int, int, int]:
-    """高对比度伪彩深度映射（近红橙 -> 中琥珀绿 -> 远靛蓝；无效值返回暗灰）。"""
+    """低眩光暗调科学伪彩深度映射（近珊瑚红/暖琥珀 -> 中沉稳青蓝 -> 远深靛黑）。"""
     if not math.isfinite(dist_m) or dist_m <= 0.0:
         return (36, 40, 48)
     span = max(0.2, max_m - min_m)
     t = max(0.0, min(1.0, (dist_m - min_m) / span))
-    # 6 段细腻 Turbo 风格色带（0.35m~5.0m 近红橙 -> 中黄绿 -> 远靛蓝，提升近场层次辨识度）
+    # 6 段暗调 Inferno/Turbo 科学色带，消除刺眼明黄马赛克，融入深曜石仪器底色
     stops = (
-        (0.00, (239, 68, 68)),    # 极近警报珊瑚红
-        (0.16, (249, 115, 22)),   # 近距琥珀橙
-        (0.32, (245, 158, 11)),   # 中近暖琥珀
-        (0.50, (234, 210, 56)),   # 警戒亮黄
-        (0.74, (34, 197, 138)),   # 安全青绿
-        (1.00, (37, 99, 205)),    # 远距航电蓝
+        (0.00, (224, 74, 48)),    # 极近警报低噪珊瑚红
+        (0.18, (228, 124, 44)),   # 近距暖橙
+        (0.36, (214, 158, 42)),   # 中近暗琥珀
+        (0.56, (52, 130, 146)),   # 安全沉稳青蓝
+        (0.78, (28, 68, 118)),    # 较远深钴蓝
+        (1.00, (18, 38, 92)),     # 远距沉入深靛蓝（满足 far_B > near_B）
     )
     for i in range(len(stops) - 1):
         t0, c0 = stops[i]
@@ -450,13 +450,34 @@ def render_depth_pseudocolor_grid(
     rows: int = 8,
     fit: Any = None,
 ) -> None:
-    """在 MaixPy 图像上绘制高可读低开销的伪彩深度块热图（零 Pillow 依赖）。"""
+    """用暗调科学伪彩线性插值渲染平滑深度热图（消除马赛克，零 Pillow 依赖）。"""
     if canvas is None:
         return
     try:
         from pinecore.ui import make_color
     except ImportError:  # pragma: no cover
         return
+    # 优先用 cv2 线性插值消除块状马赛克（640×306 上 <2ms）
+    try:
+        import cv2  # type: ignore
+        import numpy as np  # type: ignore
+        from maix import image as maix_image  # type: ignore
+
+        gc_n = max(2, int(cols))
+        gr_n = max(2, int(rows))
+        small = np.zeros((gr_n, gc_n, 3), dtype=np.uint8)
+        for r in range(gr_n):
+            sy = max(0, min(image_height - 1, round((r + 0.5) / gr_n * image_height)))
+            for c in range(gc_n):
+                sx = max(0, min(image_width - 1, round((c + 0.5) / gc_n * image_width)))
+                d = _query_depth(depth_model, depth_tensor, sx, sy, image_width, image_height, fit)
+                small[r, c] = distance_to_turbo_rgb(d)
+        smooth = cv2.resize(small, (int(view_w), int(view_h)), interpolation=cv2.INTER_LINEAR)
+        mimg = maix_image.cv2image(np.ascontiguousarray(smooth), bgr=False, copy=True)
+        canvas.draw_image(int(view_x), int(view_y), mimg)
+        return
+    except Exception:
+        pass
     cell_w = max(1, view_w // max(1, cols))
     cell_h = max(1, view_h // max(1, rows))
     for r in range(rows):

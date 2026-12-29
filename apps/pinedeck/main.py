@@ -43,6 +43,7 @@ from pinecore.ui import (  # noqa: E402
     ToastBanner,
     TouchFeedback,
     draw_button,
+    draw_panel,
     draw_pill,
     draw_rounded_rect,
     draw_toast,
@@ -52,6 +53,8 @@ from pinecore.ui import (  # noqa: E402
     layout_bottom_bar,
     load_board_font,
     make_color,
+    soft_border,
+    soft_surface,
     wrap_text,
 )
 
@@ -82,25 +85,25 @@ def build_ui_buttons() -> Tuple[List[Rect], List[Rect]]:
             ("纸单", "mode_table"),
             ("KVM", "mode_kvm"),
             ("触控", "mode_touch"),
-            ("Demo", "load_demo"),
+            ("样例", "load_demo"),
             ("退出", "quit"),
         ],
         width=SCREEN_WIDTH,
         height=414,  # 底部落在 y=404
-        bar_height=48,
+        bar_height=38,
         margin=10,
         gap=8,
     )
     main_row = layout_bottom_bar(
         [
             ("扫描", "scan"),
-            ("Shift防IME", "toggle_ime"),
+            ("防IME", "toggle_ime"),
             ("确认武装", "confirm"),
             ("急停撤销", "abort"),
         ],
         width=SCREEN_WIDTH,
         height=SCREEN_HEIGHT,
-        bar_height=58,
+        bar_height=52,
         margin=10,
         gap=10,
     )
@@ -232,41 +235,9 @@ def render_deck_frame(
         usb_label, usb_color = "USB待连", THEME["warn"]
 
     pills = [
-        {
-            "text": snap.mode.label,
-            "fill": THEME["surface_alt"],
-            "border": DECK_ACCENT,
-            "fg": DECK_ACCENT,
-            "scale": 0.70,
-        },
-        {
-            "text": st_text,
-            "fill": THEME["surface_alt"],
-            "border": st_color,
-            "fg": st_color,
-            "dot_rgb": st_color,
-            "scale": 0.70,
-        },
-        {
-            "text": usb_label,
-            "fill": THEME["surface_alt"],
-            "border": usb_color,
-            "fg": usb_color,
-            "dot_rgb": usb_color,
-            "scale": 0.70,
-        },
+        {"text": snap.mode.label, "dot_rgb": DECK_ACCENT, "scale": 0.66},
+        {"text": st_text, "dot_rgb": st_color, "scale": 0.66},
     ]
-    if snap.is_demo:
-        pills.append(
-            {
-                "text": "DEMO",
-                "w": 48,
-                "fill": THEME["surface_alt"],
-                "border": THEME["warn"],
-                "fg": THEME["warn"],
-                "scale": 0.64,
-            }
-        )
     draw_top_bar(
         canvas,
         "PineDeck Pro",
@@ -277,23 +248,8 @@ def render_deck_frame(
         height=44,
     )
 
-    # 左侧 316×240 圆角取景窗
-    frame_border = (
-        THEME["ok"]
-        if snap.armed
-        else (THEME["danger"] if snap.state == DeckState.ABORTED else THEME["border"])
-    )
-    draw_rounded_rect(
-        canvas,
-        PREVIEW_RECT.x - 1,
-        PREVIEW_RECT.y - 1,
-        PREVIEW_RECT.w + 2,
-        PREVIEW_RECT.h + 2,
-        10,
-        fill=THEME["black"],
-        border=frame_border,
-        border_thickness=2 if (snap.armed or snap.state == DeckState.ABORTED) else 1,
-    )
+    # 左侧 316×240 圆角取景窗（去亮框噪音）
+    draw_panel(canvas, PREVIEW_RECT.x, PREVIEW_RECT.y, PREVIEW_RECT.w, PREVIEW_RECT.h, radius=10, elevated=False)
     if cam_img is not None:
         resized = cam_img.resize(PREVIEW_RECT.w - 4, PREVIEW_RECT.h - 4, fit=image.Fit.FIT_COVER)
         canvas.draw_image(PREVIEW_RECT.x + 2, PREVIEW_RECT.y + 2, resized)
@@ -368,19 +324,8 @@ def render_deck_frame(
             scale=0.64,
         )
 
-    # 右侧 298×240 圆角结构化审单卡片
-    panel_border = THEME["ok"] if snap.armed else (THEME["danger"] if snap.state == DeckState.ABORTED else THEME["border"])
-    draw_rounded_rect(
-        canvas,
-        PANEL_RECT.x,
-        PANEL_RECT.y,
-        PANEL_RECT.w,
-        PANEL_RECT.h,
-        10,
-        fill=THEME["surface"],
-        border=panel_border,
-        border_thickness=1,
-    )
+    # 右侧 298×240 精密审单卡片（放大核心金额锚点 + 瑞士无条纹双列排布）
+    draw_panel(canvas, PANEL_RECT.x, PANEL_RECT.y, PANEL_RECT.w, PANEL_RECT.h, radius=10, accent_bar=THEME["ok"] if snap.armed else DECK_ACCENT)
 
     # 卡片顶部 4 步进度条
     _draw_step_indicator(canvas, PANEL_RECT.x + 10, PANEL_RECT.y + 8, PANEL_RECT.w - 20, snap.state)
@@ -393,74 +338,90 @@ def render_deck_frame(
         thickness=1,
     )
 
-    # 标题行
-    title_str = _first_line(snap.title, max_cols=28.0)
-    _safe_text(canvas, PANEL_RECT.x + 12, PANEL_RECT.y + 49, title_str, DECK_ACCENT, scale=0.76)
+    # 寻找金额主锚点（如 ¥ 328.50）放大置于标题右侧
+    hero_amt = ""
+    for raw_line in snap.summary_lines:
+        kv_tmp = _split_kv_line(raw_line)
+        if kv_tmp and ("¥" in kv_tmp[1] or "金额" in kv_tmp[0]):
+            hero_amt = kv_tmp[1]
+            break
+    title_clean = str(snap.title or "").replace("[DEMO]", "").replace("  ", " ").strip()
+    title_str = _first_line(title_clean, max_cols=16.0 if hero_amt else 28.0)
+    _safe_text(canvas, PANEL_RECT.x + 16, PANEL_RECT.y + 52, title_str, THEME["muted"], scale=0.70)
+    if hero_amt:
+        _safe_text(canvas, PANEL_RECT.x2 - min(132, max(82, len(hero_amt) * 14)), PANEL_RECT.y + 46, _first_line(hero_amt, 12.0), THEME["text"], scale=1.18)
 
-    # 结构化字段行：左灰键名 / 右白数值 + 风险左侧竖条（先画背景再画竖条，防遮盖）
-    row_y = PANEL_RECT.y + 76
-    for raw_line in snap.summary_lines[:6]:
+    # 瑞士双列 KV 排版（取消每行生硬灰条底，以 1px 极淡分割线呼吸）
+    row_y = PANEL_RECT.y + 82
+    for raw_line in snap.summary_lines[:5]:
         if row_y + 22 > PANEL_RECT.y2 - 6:
             break
         stripe_col: Optional[Tuple[int, int, int]] = None
         val_col = THEME["text"]
         if "[拦]" in raw_line or "[!]" in raw_line:
             stripe_col = THEME["danger"]
-            val_col = (255, 168, 168)
+            val_col = THEME["danger"]
         elif "[警]" in raw_line:
             stripe_col = THEME["warn"]
-            val_col = (253, 216, 138)
+            val_col = THEME["warn"]
         elif "[安]" in raw_line or raw_line.startswith("▶"):
             stripe_col = THEME["ok"]
-            val_col = (167, 243, 208)
+            val_col = THEME["ok"]
 
         kv = _split_kv_line(raw_line)
-        text_x = PANEL_RECT.x + (18 if stripe_col is not None else 12)
         if kv is not None and snap.mode == DeckMode.TABLE_OCR:
             k_txt, v_txt = kv
-            draw_rounded_rect(canvas, PANEL_RECT.x + 10, row_y - 1, PANEL_RECT.w - 20, 22, 5, fill=THEME["surface_alt"])
+            if hero_amt and v_txt == hero_amt:
+                continue
             if stripe_col is not None:
-                draw_rounded_rect(canvas, PANEL_RECT.x + 10, row_y + 1, 3, 18, 2, fill=stripe_col)
-            _safe_text(canvas, text_x + 2, row_y + 3, _first_line(k_txt, 6.0), THEME["muted"], scale=0.70)
-            _safe_text(canvas, PANEL_RECT.x + 80, row_y + 3, _first_line(v_txt, 24.0), val_col, scale=0.70)
+                canvas.draw_rect(PANEL_RECT.x + 14, row_y + 4, 2, 14, color=make_color(stripe_col), thickness=-1)
+            _safe_text(canvas, PANEL_RECT.x + 20, row_y + 2, _first_line(k_txt, 6.0), THEME["muted"], scale=0.68)
+            _safe_text(canvas, PANEL_RECT.x + 82, row_y + 2, _first_line(v_txt, 24.0), val_col, scale=0.70)
+            canvas.draw_line(PANEL_RECT.x + 16, row_y + 23, PANEL_RECT.x2 - 14, row_y + 23, color=make_color(THEME["border_soft"]), thickness=1)
         else:
             if stripe_col is not None:
-                draw_rounded_rect(canvas, PANEL_RECT.x + 10, row_y + 2, 3, 18, 2, fill=stripe_col)
-            _safe_text(canvas, text_x, row_y + 3, _first_line(raw_line, 33.0), val_col, scale=0.68)
-        row_y += 26
+                canvas.draw_rect(PANEL_RECT.x + 14, row_y + 4, 2, 14, color=make_color(stripe_col), thickness=-1)
+            _safe_text(canvas, PANEL_RECT.x + (22 if stripe_col else 16), row_y + 2, _first_line(raw_line, 33.0), val_col, scale=0.66)
+        row_y += 28
 
-    # 单行通道胶囊条 + 状态副提示
-    draw_rounded_rect(
-        canvas,
-        INFO_RECT.x,
-        INFO_RECT.y,
-        INFO_RECT.w,
-        INFO_RECT.h,
-        9,
-        fill=THEME["surface"],
-        border=THEME["border_soft"],
-        border_thickness=1,
-    )
+    # 单行信息条（USB 状态优雅下沉至右侧；去除 Win+R/IME 程序员黑话）
+    draw_panel(canvas, INFO_RECT.x, INFO_RECT.y, INFO_RECT.w, INFO_RECT.h, radius=9, elevated=False)
     ch_col = THEME["ok"] if snap.channel_code == "ascii" else DECK_ACCENT
-    ch_w = 132 if len(snap.channel_label) >= 6 else 108
+    ch_w = 122 if len(snap.channel_label) >= 6 else 102
     draw_pill(
         canvas,
-        INFO_RECT.x + 8,
+        INFO_RECT.x + 10,
         INFO_RECT.y + 10,
         ch_w,
-        26,
+        24,
         snap.channel_label,
-        fill=THEME["surface_alt"],
-        border=ch_col,
-        fg=ch_col,
+        fill=soft_surface(ch_col, 0.14),
+        border=None,
+        fg=THEME["text"],
         dot_rgb=ch_col,
-        scale=0.68,
+        scale=0.64,
+        radius=6,
     )
-    ime_x = INFO_RECT.x + ch_w + 16
-    _safe_text(canvas, ime_x, INFO_RECT.y + 4, _first_line(snap.ime_hint, 38.0), THEME["text"], scale=0.70)
-    _safe_text(canvas, ime_x, INFO_RECT.y + 24, _first_line(snap.status_message, 40.0), THEME["muted"], scale=0.68)
+    ime_x = INFO_RECT.x + ch_w + 18
+    clean_ime = "剪贴板直注正文 · 快捷键需英文输入" if ("Win+R" in snap.ime_hint or "IME" in snap.ime_hint) else snap.ime_hint
+    _safe_text(canvas, ime_x, INFO_RECT.y + 5, _first_line(clean_ime, 34.0), THEME["text"], scale=0.66)
+    _safe_text(canvas, ime_x, INFO_RECT.y + 24, _first_line(snap.status_message, 36.0), THEME["muted"], scale=0.62)
+    draw_pill(
+        canvas,
+        INFO_RECT.x2 - 90,
+        INFO_RECT.y + 11,
+        78,
+        22,
+        usb_label,
+        fill=THEME["surface_alt"],
+        border=None,
+        fg=usb_color,
+        dot_rgb=usb_color,
+        scale=0.60,
+        radius=6,
+    )
 
-    # 中排模式切换 + 低调退出（danger_outline 杜绝抢视觉焦点）
+    # 中排轻分段切换 + 沉静 exit 退出键
     active_map = {
         "mode_table": snap.mode == DeckMode.TABLE_OCR,
         "mode_kvm": snap.mode == DeckMode.KVM_FIX,
@@ -469,62 +430,42 @@ def render_deck_frame(
     for btn in mode_buttons:
         is_pressed = bool(feedback and feedback.is_pressed(btn.action, ts))
         if btn.action == "quit":
-            draw_button(canvas, btn, variant="danger_outline", accent=THEME["danger"], pressed=is_pressed)
+            draw_button(canvas, btn, variant="exit", accent=DECK_ACCENT, pressed=is_pressed)
         elif btn.action == "load_demo":
-            draw_button(canvas, btn, variant="ghost", accent=THEME["warn"], pressed=is_pressed)
+            draw_button(canvas, btn, variant="ghost", accent=DECK_ACCENT, pressed=is_pressed)
         elif active_map.get(btn.action, False):
             draw_button(canvas, btn, variant="active", accent=DECK_ACCENT, pressed=is_pressed)
         else:
             draw_button(canvas, btn, variant="secondary", accent=DECK_ACCENT, pressed=is_pressed)
 
-    # 底排唯一高饱和主 CTA + Shift防IME + 急停撤销（常态红描边，急停态亮红）
-    scan_is_cta = snap.state in (DeckState.IDLE, DeckState.ABORTED, DeckState.ERROR)
+    # 底排唯一实心主 CTA + 急停撤销低噪砖红描边
     confirm_is_cta = snap.state in (DeckState.REVIEW, DeckState.ARMED, DeckState.DONE)
-    abort_hot = snap.state in (DeckState.INJECTING, DeckState.ABORTED)
-
     for btn in main_buttons:
         is_pressed = bool(feedback and feedback.is_pressed(btn.action, ts))
         if btn.action == "confirm":
             btn_lbl = "立即注入" if snap.armed else ("确认武装" if snap.state in (DeckState.REVIEW, DeckState.DONE) else "载入审单")
             lbl_btn = Rect(btn.x, btn.y, btn.w, btn.h, label=btn_lbl, action=btn.action)
             cta_col = THEME["ok"] if snap.armed else DECK_ACCENT
-            draw_button(
-                canvas,
-                lbl_btn,
-                variant="primary" if confirm_is_cta else "secondary",
-                accent=cta_col,
-                pressed=is_pressed,
-            )
+            draw_button(canvas, lbl_btn, variant="primary" if confirm_is_cta else "secondary", accent=cta_col, pressed=is_pressed)
         elif btn.action == "scan":
-            draw_button(
-                canvas,
-                btn,
-                variant="primary" if scan_is_cta else "secondary",
-                accent=DECK_ACCENT,
-                pressed=is_pressed,
-            )
+            draw_button(canvas, btn, variant="primary" if not confirm_is_cta else "secondary", accent=DECK_ACCENT, pressed=is_pressed)
         elif btn.action == "abort":
-            draw_button(
-                canvas,
-                btn,
-                variant="primary" if abort_hot else "danger_outline",
-                accent=THEME["danger"],
-                pressed=is_pressed,
-            )
+            draw_button(canvas, btn, variant="danger_outline", accent=THEME["danger"], pressed=is_pressed)
         elif btn.action == "toggle_ime":
-            draw_button(
-                canvas,
-                btn,
-                variant="active" if auto_shift else "secondary",
-                accent=THEME["warn"],
-                pressed=is_pressed,
-            )
+            draw_button(canvas, btn, variant="active" if auto_shift else "secondary", accent=THEME["warn"], pressed=is_pressed)
         else:
             draw_button(canvas, btn, variant="secondary", accent=DECK_ACCENT, pressed=is_pressed)
 
-    # 浮层 Toast 放在双卡底部留白带，避免压住审单卡顶部的 4 步进度条
+    # Toast 收口至左侧取景窗内底部居中，绝不压盖右侧审单卡 4 步进度条
     if toast is not None:
-        draw_toast(canvas, toast, now=ts, y=258)
+        draw_toast(
+            canvas,
+            toast,
+            now=ts,
+            y=PREVIEW_RECT.y + 14,
+            max_w=PREVIEW_RECT.w - 16,
+            center_x=PREVIEW_RECT.x + PREVIEW_RECT.w // 2,
+        )
 
 
 class PineDeckApp:

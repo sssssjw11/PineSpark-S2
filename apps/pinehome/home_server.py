@@ -19,6 +19,7 @@ from typing import Any, Callable, Dict, List, Optional
 try:
     from pinecore.mijia_bridge import MijiaBridge
     from pinecore.qr_matrix import encode_qr_matrix
+    from pinecore.web_theme import MATRIX_NAV_JS, build_base_css, build_footer_html, build_header_html
 except ImportError:  # pragma: no cover
     import sys
     from pathlib import Path
@@ -28,6 +29,7 @@ except ImportError:  # pragma: no cover
         sys.path.insert(0, str(_root))
     from pinecore.mijia_bridge import MijiaBridge  # noqa: E402
     from pinecore.qr_matrix import encode_qr_matrix  # noqa: E402
+    from pinecore.web_theme import MATRIX_NAV_JS, build_base_css, build_footer_html, build_header_html  # noqa: E402
 
 DEFAULT_HOST = "0.0.0.0"
 DEFAULT_PORT = 8787
@@ -66,111 +68,190 @@ def _matrix_to_compact_rows(matrix: List[List[bool]]) -> List[str]:
     return ["".join("1" if cell else "0" for cell in row) for row in matrix]
 
 
-HOME_HTML = r"""<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>PineHome · 米家空间控制台</title>
-<style>
-  :root { --bg:#090d13; --card:#121823; --alt:#1a2232; --brd:#28344b; --acc:#00c4a7; --ok:#22c55e; --warn:#f59e0b; --danger:#ef4444; --txt:#f1f5f9; --mut:#8fa3be; }
-  * { box-sizing:border-box; margin:0; padding:0; }
-  body { font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--txt); padding:14px; }
-  .wrap { max-width:1040px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
-  .top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; background:var(--card); border:1px solid var(--brd); border-radius:14px; padding:12px 16px; }
-  .brand { display:flex; align-items:center; gap:10px; font-weight:800; font-size:17px; }
-  .dot { width:10px; height:10px; border-radius:50%; background:var(--acc); display:inline-block; }
-  .badge { font-size:12px; font-weight:700; padding:3px 10px; border-radius:99px; border:1px solid var(--brd); background:var(--alt); color:var(--acc); }
-  .badge.live { color:#86efac; border-color:var(--ok); background:rgba(34,197,94,.14); }
-  .btn { border:1px solid var(--brd); background:var(--alt); color:var(--txt); border-radius:99px; padding:6px 13px; font-size:12px; font-weight:600; cursor:pointer; }
-  .btn:hover { border-color:var(--acc); }
-  .btn.acc { background:var(--acc); color:#04201c; border-color:#5eead4; }
-  .btn.warn { border-color:var(--warn); color:#fcd34d; background:rgba(245,158,11,.12); }
-  .btn.danger { border-color:var(--danger); color:#fca5a5; background:rgba(239,68,68,.12); }
-  .grid-main { display:grid; grid-template-columns:300px 1fr; gap:12px; }
-  .card { background:var(--card); border:1px solid var(--brd); border-radius:14px; padding:14px; }
-  .card h2 { font-size:14px; margin-bottom:10px; color:#dbeafe; }
-  .qrbox { background:#fff; border-radius:12px; padding:10px; display:flex; align-items:center; justify-content:center; min-height:220px; }
-  .qrbox svg { width:210px; height:210px; display:block; }
-  .rooms { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
-  .dev-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px; }
-  .dev { background:var(--alt); border:1px solid var(--brd); border-radius:12px; padding:11px; display:flex; flex-direction:column; gap:8px; }
-  .dev.on { border-color:var(--acc); }
-  .dev.confirm { border-color:var(--warn); }
-  .dev.blocked { border-color:var(--danger); }
-  .dev-head { display:flex; justify-content:space-between; align-items:center; gap:6px; }
-  .dev-name { font-size:14px; font-weight:700; }
-  .risk { font-size:11px; padding:2px 7px; border-radius:99px; font-weight:700; }
-  .risk.safe { background:rgba(0,196,167,.16); color:#5eead4; }
-  .risk.confirm { background:rgba(245,158,11,.18); color:#fcd34d; }
-  .risk.blocked { background:rgba(239,68,68,.18); color:#fca5a5; }
-  .sub { font-size:12px; color:var(--mut); line-height:1.45; }
-  .ctrl-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
-  input[type=range] { width:100%; accent-color:var(--acc); }
-  .scene-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:8px; }
-  .log { display:flex; flex-direction:column; gap:5px; max-height:200px; overflow:auto; }
-  .log-item { font-size:12px; background:var(--alt); border-left:3px solid var(--acc); padding:6px 9px; border-radius:6px; }
-  .log-item.err { border-left-color:var(--danger); color:#fecaca; }
-  .toast { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:#162030; border:1px solid var(--acc); padding:8px 16px; border-radius:99px; font-size:12px; display:none; z-index:99; }
-  @media (max-width:780px) { .grid-main { grid-template-columns:1fr; } }
-</style>
-</head>
-<body>
-<div class="toast" id="toast"></div>
-<div class="wrap">
-  <div class="top">
-    <div class="brand"><span class="dot"></span><span>PineHome · 米家空间控制台</span><span class="badge" id="modeBadge">演示全屋</span></div>
-    <div class="ctrl-row">
-      <button class="btn" id="jumpSkyBtn" title="随身 SkyDrive">SkyDrive :8785</button>
-      <button class="btn" id="jumpDiveBtn" title="PineDive 引导">Dive :8786</button>
-      <button class="btn" id="jumpLockBtn" title="PineLockOn 哨兵">LockOn :8788</button>
-      <button class="btn" id="jumpBubbleBtn" title="PineBubble 泡泡工坊">泡泡 :8789</button>
-      <button class="btn" id="jumpLensBtn" title="PineLens 场记">场记 :8783</button>
-      <span class="sub" id="userLabel">未绑定账号</span>
-      <button class="btn" id="syncBtn">同步设备</button>
-      <button class="btn danger" id="logoutBtn">退出绑定</button>
+_HOME_EXTRA_CSS = r"""
+.ph-status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 14px;
+}
+.ph-status-left, .ph-status-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ph-nl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ph-nl-input { flex: 1; min-width: 220px; }
+.ph-grid-main { display: grid; grid-template-columns: 296px minmax(0, 1fr); gap: 14px; align-items: start; }
+.ph-stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ph-qrbox {
+  background: var(--qr-paper);
+  border-radius: var(--r-inner);
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 228px;
+}
+.ph-qrbox svg { width: 204px; height: 204px; display: block; }
+.ph-qr-placeholder { font-size: 13px; color: var(--bg-canvas); text-align: center; }
+.ph-qr-msg { margin: 10px 0 12px; font-size: 13px; color: var(--ink-secondary); line-height: 1.5; }
+.ph-rooms { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.ph-dev-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.ph-dev {
+  background: var(--bg-elevated);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-inner);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--specular-top);
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.ph-dev.is-on { border-color: var(--accent-border); background: var(--accent-soft); }
+.ph-dev.is-confirm { border-color: var(--warn-border); }
+.ph-dev.is-blocked { border-color: var(--danger-border); }
+.ph-dev-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ph-dev-name { font-size: 14px; font-weight: 600; color: var(--ink-primary); }
+.ph-dev-meta { font-size: 12px; color: var(--ink-secondary); }
+.ph-slider-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-secondary); }
+.ph-range { width: 100%; accent-color: var(--accent); cursor: pointer; }
+.ph-scene-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 10px; }
+.ph-log { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow: auto; }
+.ph-log-item {
+  font-size: 13px;
+  background: var(--bg-inset);
+  border: 1px solid var(--hairline);
+  border-left: 2px solid var(--accent);
+  padding: 7px 10px;
+  border-radius: var(--r-control);
+  color: var(--ink-primary);
+}
+.ph-log-item.is-err { border-left-color: var(--danger); color: var(--danger); }
+.ph-log-evt { font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); margin-right: 6px; }
+.ph-modal {
+  position: fixed;
+  inset: 0;
+  background: var(--bg-overlay);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 120;
+}
+.ph-modal.is-open { display: flex; }
+.ph-modal-card {
+  width: min(420px, 100%);
+  background: var(--bg-surface);
+  border: 1px solid var(--hairline-hi);
+  border-radius: var(--r-panel);
+  padding: 18px;
+  box-shadow: var(--specular-top), 0 20px 50px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ph-modal-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink-primary); }
+.ph-modal-desc { margin: 0; font-size: 14px; color: var(--ink-secondary); line-height: 1.6; }
+.ph-modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.ph-h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.ph-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+@media(max-width:860px) { .ph-grid-main { grid-template-columns: 1fr; } }
+"""
+
+HOME_HTML = (
+    '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8" />'
+    '<meta name="viewport" content="width=device-width,initial-scale=1" />'
+    "<title>PineHome · 米家空间控制台</title>"
+    f"<style>{build_base_css('pinehome', _HOME_EXTRA_CSS)}</style>"
+    "</head><body>"
+    '<div class="ps-toast" id="toast" role="status" aria-live="polite"></div>'
+    '<div class="ph-modal" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">'
+    '<div class="ph-modal-card">'
+    '<h2 class="ph-modal-title" id="confirmTitle">需要人工确认</h2>'
+    '<p class="ph-modal-desc" id="confirmDesc">该操作涉及敏感或高危设备，请确认是否继续。</p>'
+    '<div class="ph-modal-actions">'
+    '<button type="button" class="ps-btn ps-btn--ghost" id="confirmCancelBtn">取消</button>'
+    '<button type="button" class="ps-btn ps-btn--danger" id="confirmOkBtn">确认执行</button>'
+    "</div></div></div>"
+    '<div class="ps-wrap">'
+    + build_header_html(
+        "pinehome",
+        "PineHome · 米家空间控制台",
+        subtitle="扫码直连米家云端与松果板端甩机联动 · 高危安防操作强制显式二次确认",
+        badge_id="modeBadge",
+        badge_text="演示全屋",
+        dot_id="modeDot",
+    )
+    + r"""
+  <section class="ps-panel ph-status-strip" aria-label="账号与同步状态">
+    <div class="ph-status-left">
+      <span class="ps-pill" id="userLabel">未绑定账号</span>
+      <span class="ps-muted" id="summaryStats">0 台设备 · 0 个场景</span>
     </div>
-  </div>
-  <div class="card" style="padding:10px 14px;">
-    <div class="ctrl-row" style="gap:8px;">
-      <input type="text" id="nlInput" placeholder="自然语言控全屋：如 客厅灯 40% / 客厅空调 24度 / 影院观影 / 打开门锁…" style="flex:1;min-width:220px;background:#0b0f17;border:1px solid var(--brd);border-radius:99px;color:var(--txt);padding:7px 14px;font-size:13px;outline:none;" />
-      <button class="btn acc" id="nlRunBtn">执行指令</button>
-      <button class="btn" data-nl="客厅灯 40%">客厅灯 40%</button>
-      <button class="btn" data-nl="客厅空调 24度">空调 24°</button>
-      <button class="btn" data-nl="影院观影">影院观影</button>
-      <button class="btn danger" data-nl="打开门锁">验门锁拦截</button>
+    <div class="ph-status-right">
+      <button type="button" class="ps-btn ps-btn--sm" id="syncBtn">同步设备</button>
+      <button type="button" class="ps-btn ps-btn--sm ps-btn--danger" id="logoutBtn">退出绑定</button>
     </div>
-  </div>
-  <div class="grid-main">
-    <div class="card">
-      <h2>米家 App 扫码登录</h2>
-      <div class="qrbox" id="qrBox"><span class="sub" style="color:#334155;">点击下方按钮生成米家二维码</span></div>
-      <div class="sub" id="qrMsg" style="margin-top:8px;">支持手机米家 App 扫码绑定，会话仅以 0600 存本机。</div>
-      <div class="ctrl-row" style="margin-top:10px;">
-        <button class="btn acc" id="qrStartBtn">生成/刷新二维码</button>
-      </div>
+  </section>
+
+  <section class="ps-panel" aria-label="自然语言全屋指令">
+    <div class="ph-nl-row">
+      <input type="text" class="ps-input ph-nl-input" id="nlInput" placeholder="输入自然语言指令：客厅灯 40% / 客厅空调 24度 / 影院观影 / 打开门锁" />
+      <button type="button" class="ps-btn ps-btn--primary" id="nlRunBtn">执行指令</button>
     </div>
-    <div style="display:flex;flex-direction:column;gap:12px;">
-      <div class="card">
-        <h2>房间与设备控制</h2>
-        <div class="rooms" id="roomTabs"></div>
-        <div class="dev-grid" id="devGrid"></div>
-      </div>
-      <div class="card">
-        <h2>一键场景与松果甩机绑定</h2>
-        <div class="scene-grid" id="sceneGrid"></div>
-      </div>
+    <div class="ph-chips">
+      <button type="button" class="ps-btn ps-btn--sm ps-btn--ghost" data-nl="客厅灯 40%">客厅灯 40%</button>
+      <button type="button" class="ps-btn ps-btn--sm ps-btn--ghost" data-nl="客厅空调 24度">空调 24°C</button>
+      <button type="button" class="ps-btn ps-btn--sm ps-btn--ghost" data-nl="影院观影">影院观影</button>
+      <button type="button" class="ps-btn ps-btn--sm ps-btn--danger" data-nl="打开门锁">验门锁拦截</button>
     </div>
-  </div>
-  <div class="card">
-    <h2>安全审计日志</h2>
-    <div class="log" id="auditLog"></div>
-  </div>
+  </section>
+
+  <main class="ph-grid-main">
+    <section class="ps-panel" aria-label="米家 App 扫码登录">
+      <div class="ps-sec-title"><h2 class="ps-sec-lead ph-h2">米家 App 扫码登录</h2></div>
+      <div class="ph-qrbox" id="qrBox"><span class="ph-qr-placeholder">点击下方按钮生成米家二维码</span></div>
+      <p class="ph-qr-msg" id="qrMsg">支持手机米家 App 扫码绑定，会话凭据仅以 0600 权限保存在本机。</p>
+      <button type="button" class="ps-btn ps-btn--sm" id="qrStartBtn">生成 / 刷新二维码</button>
+    </section>
+
+    <div class="ph-stack">
+      <section class="ps-panel" aria-label="房间与设备控制">
+        <div class="ps-sec-title"><h2 class="ps-sec-lead ph-h2">房间与设备控制</h2><span class="ps-muted ps-mono" id="roomCount">0 项</span></div>
+        <div class="ph-rooms" id="roomTabs"></div>
+        <div class="ph-dev-grid" id="devGrid"></div>
+      </section>
+
+      <section class="ps-panel" aria-label="一键场景与甩机绑定">
+        <div class="ps-sec-title"><h2 class="ps-sec-lead ph-h2">一键场景与松果甩机绑定</h2></div>
+        <div class="ph-scene-grid" id="sceneGrid"></div>
+      </section>
+    </div>
+  </main>
+
+  <section class="ps-panel" aria-label="安全审计日志">
+    <div class="ps-sec-title"><h2 class="ps-sec-lead ph-h2">安全审计日志</h2><span class="ps-muted">最近 18 条</span></div>
+    <div class="ph-log" id="auditLog"></div>
+  </section>
+"""
+    + build_footer_html("pinehome")
+    + r"""
 </div>
 <script>
+"""
+    + MATRIX_NAV_JS
+    + r"""
 (function () {
   var currentRoom = "全部";
   var lastState = null;
+  var pendingConfirmAction = null;
+  var isDraggingRange = false;
+  var CAT_ZH = { light: "灯具", ac: "空调", curtain: "窗帘", fan: "风扇", plug: "插座", lock: "门锁", sensor: "传感器", switch: "开关" };
 
   function showToast(msg) {
     var el = document.getElementById("toast");
@@ -191,11 +272,37 @@ HOME_HTML = r"""<!doctype html>
     while (node.firstChild) node.removeChild(node.firstChild);
   }
 
+  function openConfirm(title, desc, onConfirm) {
+    pendingConfirmAction = onConfirm;
+    document.getElementById("confirmTitle").textContent = String(title || "需要人工确认");
+    document.getElementById("confirmDesc").textContent = String(desc || "确认执行该受保护操作？");
+    document.getElementById("confirmModal").classList.add("is-open");
+    document.getElementById("confirmCancelBtn").focus();
+  }
+
+  function closeConfirm() {
+    pendingConfirmAction = null;
+    document.getElementById("confirmModal").classList.remove("is-open");
+  }
+
+  document.getElementById("confirmCancelBtn").addEventListener("click", closeConfirm);
+  document.getElementById("confirmOkBtn").addEventListener("click", function () {
+    var fn = pendingConfirmAction;
+    closeConfirm();
+    if (fn) fn();
+  });
+  document.getElementById("confirmModal").addEventListener("click", function (e) {
+    if (e.target === e.currentTarget) closeConfirm();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && pendingConfirmAction) closeConfirm();
+  });
+
   function renderQrSvg(rows) {
     var box = document.getElementById("qrBox");
     clearNode(box);
     if (!rows || !rows.length) {
-      box.appendChild(el("span", "sub", "点击下方按钮生成米家二维码"));
+      box.appendChild(el("span", "ph-qr-placeholder", "点击下方按钮生成米家二维码"));
       return;
     }
     var n = rows.length;
@@ -208,7 +315,7 @@ HOME_HTML = r"""<!doctype html>
     var bg = document.createElementNS(ns, "rect");
     bg.setAttribute("width", String(total));
     bg.setAttribute("height", String(total));
-    bg.setAttribute("fill", "#ffffff");
+    bg.setAttribute("fill", "#eef2f6");
     svg.appendChild(bg);
     var dParts = [];
     for (var r = 0; r < n; r++) {
@@ -226,7 +333,7 @@ HOME_HTML = r"""<!doctype html>
     }
     var path = document.createElementNS(ns, "path");
     path.setAttribute("d", dParts.join(""));
-    path.setAttribute("fill", "#090d13");
+    path.setAttribute("fill", "#0b0e14");
     svg.appendChild(path);
     box.appendChild(svg);
   }
@@ -239,35 +346,48 @@ HOME_HTML = r"""<!doctype html>
     });
   }
 
-  function sendControl(dev, action, value) {
-    var confirmed = false;
-    if (dev.risk_level === "blocked") {
-      if (!window.confirm("高危安防设备【" + dev.name + "】受安全锁保护，确认执行？")) return;
-      confirmed = true;
-    } else if (dev.risk_level === "confirm") {
-      if (!window.confirm("敏感设备【" + dev.name + "】需要二次确认，继续操作？")) return;
-      confirmed = true;
-    }
-    apiJson("POST", "/api/device/control", { did: dev.did, action: action, value: value, confirmed: confirmed })
+  function doDeviceControl(dev, action, value, confirmed) {
+    apiJson("POST", "/api/device/control", { did: dev.did, action: action, value: value, confirmed: Boolean(confirmed) })
       .then(function (res) {
         showToast(res.data.message || "已发送");
+        fetchState(true);
+      })
+      .catch(function () { showToast("请求失败"); });
+  }
+
+  function sendControl(dev, action, value) {
+    if (dev.risk_level === "blocked") {
+      openConfirm("高危安防确认", "高危安防设备「" + dev.name + "」受安全锁保护，确认执行操作？", function () {
+        doDeviceControl(dev, action, value, true);
+      });
+      return;
+    }
+    if (dev.risk_level === "confirm") {
+      openConfirm("敏感设备确认", "敏感设备「" + dev.name + "」需要二次确认，继续操作？", function () {
+        doDeviceControl(dev, action, value, true);
+      });
+      return;
+    }
+    doDeviceControl(dev, action, value, false);
+  }
+
+  function doRunScene(sc, confirmed) {
+    apiJson("POST", "/api/scene/run", { scene_id: sc.scene_id, confirmed: Boolean(confirmed) })
+      .then(function (res) {
+        showToast(res.data.message || "场景已执行");
         fetchState();
       })
       .catch(function () { showToast("请求失败"); });
   }
 
   function runScene(sc) {
-    var confirmed = false;
     if (sc.risk_level !== "safe") {
-      if (!window.confirm("场景【" + sc.name + "】需要二次确认，继续执行？")) return;
-      confirmed = true;
+      openConfirm("场景执行确认", "场景「" + sc.name + "」涉及受保护动作，确认继续执行？", function () {
+        doRunScene(sc, true);
+      });
+      return;
     }
-    apiJson("POST", "/api/scene/run", { scene_id: sc.scene_id, confirmed: confirmed })
-      .then(function (res) {
-        showToast(res.data.message || "场景已执行");
-        fetchState();
-      })
-      .catch(function () { showToast("请求失败"); });
+    doRunScene(sc, false);
   }
 
   function bindShake(sc) {
@@ -278,13 +398,20 @@ HOME_HTML = r"""<!doctype html>
       });
   }
 
-  function renderState(st) {
+  function renderState(st, forceRebuild) {
     lastState = st;
+    var badgeWrap = document.getElementById("modeBadgeWrap");
     var badge = document.getElementById("modeBadge");
-    badge.textContent = st.is_live ? "真实米家" : "演示全屋";
-    badge.className = st.is_live ? "badge live" : "badge";
+    var modeDot = document.getElementById("modeDot");
+    if (badge) badge.textContent = st.is_live ? "真实米家" : "演示全屋";
+    if (badgeWrap) badgeWrap.className = st.is_live ? "ps-pill ps-pill--ok" : "ps-pill ps-pill--accent";
+    if (modeDot) modeDot.className = st.is_live ? "ps-dot ps-dot--ok" : "ps-dot";
+
     var userLabel = document.getElementById("userLabel");
     userLabel.textContent = st.session && st.session.valid ? ("账号 " + st.session.user_id_masked) : "未绑定账号";
+    var devs = st.devices || [];
+    var scenes = st.scenes || [];
+    document.getElementById("summaryStats").textContent = devs.length + " 台设备 · " + scenes.length + " 个场景";
 
     if (st.qr_matrix && st.qr_matrix.length) {
       renderQrSvg(st.qr_matrix);
@@ -293,93 +420,138 @@ HOME_HTML = r"""<!doctype html>
     if (st.qr) {
       qrMsg.textContent = st.qr.message + "（剩余 " + st.qr.remaining_sec + "s）";
     } else if (st.is_live) {
-      qrMsg.textContent = "已连接真实米家云，可随时同步或退出。";
+      qrMsg.textContent = "已连接真实米家云端，可随时同步设备或退出绑定。";
     }
 
-    var roomTabs = document.getElementById("roomTabs");
-    clearNode(roomTabs);
-    var rooms = ["全部"].concat(st.rooms || []);
-    rooms.forEach(function (rm) {
-      var b = el("button", rm === currentRoom ? "btn acc" : "btn", rm);
-      b.addEventListener("click", function () { currentRoom = rm; renderState(lastState); });
-      roomTabs.appendChild(b);
-    });
-
     var grid = document.getElementById("devGrid");
-    clearNode(grid);
-    (st.devices || []).forEach(function (dev) {
-      if (currentRoom !== "全部" && dev.room_name !== currentRoom) return;
-      var card = el("div", "dev " + (dev.risk_level !== "safe" ? dev.risk_level : (dev.power_on ? "on" : "")));
-      var head = el("div", "dev-head");
-      head.appendChild(el("span", "dev-name", dev.name));
-      var rkText = dev.risk_level === "blocked" ? "高危锁" : (dev.risk_level === "confirm" ? "需确认" : (dev.power_on ? "已开" : "已关"));
-      head.appendChild(el("span", "risk " + dev.risk_level, rkText));
-      card.appendChild(head);
-      card.appendChild(el("div", "sub", dev.room_name + " · " + dev.category));
-
-      var ctrl = el("div", "ctrl-row");
-      var tg = el("button", dev.risk_level === "blocked" ? "btn danger" : (dev.risk_level === "confirm" ? "btn warn" : "btn acc"), dev.power_on ? "关闭" : "开启");
-      tg.addEventListener("click", function () { sendControl(dev, "toggle", null); });
-      ctrl.appendChild(tg);
-      card.appendChild(ctrl);
-
-      if (dev.category === "light" && dev.brightness !== null && dev.brightness !== undefined) {
-        var sl = el("input");
-        sl.type = "range"; sl.min = "1"; sl.max = "100"; sl.value = String(dev.brightness);
-        sl.addEventListener("change", function () { sendControl(dev, "set_brightness", Number(sl.value)); });
-        card.appendChild(el("div", "sub", "亮度 " + dev.brightness + "%"));
-        card.appendChild(sl);
-      } else if (dev.category === "ac" && dev.temperature !== null && dev.temperature !== undefined) {
-        var tRow = el("div", "ctrl-row");
-        tRow.appendChild(el("span", "sub", "目标 " + dev.temperature + "°C"));
-        var dn = el("button", "btn", "-1°C");
-        dn.addEventListener("click", function () { sendControl(dev, "delta_temp", -1); });
-        var up = el("button", "btn", "+1°C");
-        up.addEventListener("click", function () { sendControl(dev, "delta_temp", 1); });
-        tRow.appendChild(dn); tRow.appendChild(up);
-        card.appendChild(tRow);
-      } else if (dev.category === "curtain") {
-        var cRow = el("div", "ctrl-row");
-        var op = el("button", "btn", "拉开");
-        op.addEventListener("click", function () { sendControl(dev, "curtain_open", null); });
-        var cl = el("button", "btn", "关闭");
-        cl.addEventListener("click", function () { sendControl(dev, "curtain_close", null); });
-        cRow.appendChild(op); cRow.appendChild(cl);
-        card.appendChild(cRow);
-      }
-      grid.appendChild(card);
-    });
-
+    var roomTabs = document.getElementById("roomTabs");
     var scGrid = document.getElementById("sceneGrid");
-    clearNode(scGrid);
-    (st.scenes || []).forEach(function (sc) {
-      var box = el("div", "dev " + (sc.risk_level !== "safe" ? sc.risk_level : ""));
-      box.appendChild(el("div", "dev-name", sc.name));
-      var actRow = el("div", "ctrl-row");
-      var runBtn = el("button", sc.risk_level === "safe" ? "btn acc" : "btn warn", "执行");
-      runBtn.addEventListener("click", function () { runScene(sc); });
-      actRow.appendChild(runBtn);
-      if (sc.risk_level === "safe") {
-        var bound = st.shake_scene_id === sc.scene_id;
-        var sb = el("button", bound ? "btn acc" : "btn", bound ? "已绑甩机" : "绑甩机");
-        sb.addEventListener("click", function () { bindShake(sc); });
-        actRow.appendChild(sb);
+    var activeEl = document.activeElement;
+    var holdDom = !forceRebuild && (
+      isDraggingRange ||
+      (grid && activeEl && grid.contains(activeEl)) ||
+      (roomTabs && activeEl && roomTabs.contains(activeEl)) ||
+      (scGrid && activeEl && scGrid.contains(activeEl))
+    );
+
+    if (!holdDom) {
+      clearNode(roomTabs);
+      var rooms = ["全部"].concat(st.rooms || []);
+      rooms.forEach(function (rm) {
+        var b = el("button", rm === currentRoom ? "ps-btn ps-btn--sm ps-btn--active" : "ps-btn ps-btn--sm ps-btn--ghost", rm);
+        b.type = "button";
+        b.addEventListener("click", function () { currentRoom = rm; renderState(lastState, true); });
+        roomTabs.appendChild(b);
+      });
+
+      clearNode(grid);
+      var visibleCount = 0;
+      devs.forEach(function (dev) {
+        if (currentRoom !== "全部" && dev.room_name !== currentRoom) return;
+        visibleCount++;
+        var stateCls = dev.risk_level !== "safe" ? ("is-" + dev.risk_level) : (dev.power_on ? "is-on" : "");
+        var card = el("div", "ph-dev " + stateCls);
+        var head = el("div", "ph-dev-head");
+        head.appendChild(el("span", "ph-dev-name", dev.name));
+        var rkCls = dev.risk_level === "blocked" ? "ps-pill ps-pill--danger" : (dev.risk_level === "confirm" ? "ps-pill ps-pill--warn" : (dev.power_on ? "ps-pill ps-pill--ok" : "ps-pill"));
+        var rkText = dev.risk_level === "blocked" ? "高危锁" : (dev.risk_level === "confirm" ? "需确认" : (dev.power_on ? "已开" : "已关"));
+        head.appendChild(el("span", rkCls, rkText));
+        card.appendChild(head);
+        var catZh = CAT_ZH[dev.category] || dev.category;
+        card.appendChild(el("div", "ph-dev-meta", dev.room_name + " · " + catZh));
+
+        var ctrl = el("div", "ps-row");
+        var tgCls = dev.risk_level === "blocked" ? "ps-btn ps-btn--sm ps-btn--danger" : (dev.power_on ? "ps-btn ps-btn--sm ps-btn--active" : "ps-btn ps-btn--sm");
+        var tg = el("button", tgCls, dev.power_on ? "关闭" : "开启");
+        tg.type = "button";
+        tg.addEventListener("click", function () { sendControl(dev, "toggle", null); });
+        ctrl.appendChild(tg);
+        card.appendChild(ctrl);
+
+        if (dev.category === "light" && dev.brightness !== null && dev.brightness !== undefined) {
+          var sMeta = el("div", "ph-slider-meta");
+          sMeta.appendChild(el("span", "", "亮度"));
+          var sVal = el("span", "ps-mono", dev.brightness + "%");
+          sMeta.appendChild(sVal);
+          var sl = el("input", "ph-range");
+          sl.type = "range"; sl.min = "1"; sl.max = "100"; sl.value = String(dev.brightness);
+          sl.addEventListener("pointerdown", function () { isDraggingRange = true; });
+          sl.addEventListener("pointerup", function () { isDraggingRange = false; });
+          sl.addEventListener("blur", function () { isDraggingRange = false; });
+          sl.addEventListener("input", function () { isDraggingRange = true; sVal.textContent = sl.value + "%"; });
+          sl.addEventListener("change", function () { isDraggingRange = false; sendControl(dev, "set_brightness", Number(sl.value)); });
+          card.appendChild(sMeta);
+          card.appendChild(sl);
+        } else if (dev.category === "ac" && dev.temperature !== null && dev.temperature !== undefined) {
+          var tRow = el("div", "ps-row");
+          tRow.appendChild(el("span", "ph-dev-meta ps-mono", "目标 " + dev.temperature + "°C"));
+          var dn = el("button", "ps-btn ps-btn--sm", "-1°C");
+          dn.type = "button";
+          dn.addEventListener("click", function () { sendControl(dev, "delta_temp", -1); });
+          var up = el("button", "ps-btn ps-btn--sm", "+1°C");
+          up.type = "button";
+          up.addEventListener("click", function () { sendControl(dev, "delta_temp", 1); });
+          tRow.appendChild(dn); tRow.appendChild(up);
+          card.appendChild(tRow);
+        } else if (dev.category === "curtain") {
+          var cRow = el("div", "ps-row");
+          var op = el("button", "ps-btn ps-btn--sm", "拉开");
+          op.type = "button";
+          op.addEventListener("click", function () { sendControl(dev, "curtain_open", null); });
+          var cl = el("button", "ps-btn ps-btn--sm", "关闭");
+          cl.type = "button";
+          cl.addEventListener("click", function () { sendControl(dev, "curtain_close", null); });
+          cRow.appendChild(op); cRow.appendChild(cl);
+          card.appendChild(cRow);
+        }
+        grid.appendChild(card);
+      });
+      document.getElementById("roomCount").textContent = visibleCount + " 项";
+      if (!visibleCount) {
+        grid.appendChild(el("div", "ps-empty", "当前房间暂无可控设备"));
       }
-      box.appendChild(actRow);
-      scGrid.appendChild(box);
-    });
+
+      clearNode(scGrid);
+      if (!scenes.length) {
+        scGrid.appendChild(el("div", "ps-empty", "暂无可用场景，可先点击顶部「同步设备」"));
+      }
+      scenes.forEach(function (sc) {
+        var box = el("div", "ph-dev " + (sc.risk_level !== "safe" ? ("is-" + sc.risk_level) : ""));
+        box.appendChild(el("div", "ph-dev-name", sc.name));
+        var actRow = el("div", "ps-row");
+        var runBtn = el("button", sc.risk_level === "safe" ? "ps-btn ps-btn--sm" : "ps-btn ps-btn--sm ps-btn--danger", "执行");
+        runBtn.type = "button";
+        runBtn.addEventListener("click", function () { runScene(sc); });
+        actRow.appendChild(runBtn);
+        if (sc.risk_level === "safe") {
+          var bound = st.shake_scene_id === sc.scene_id;
+          var sb = el("button", bound ? "ps-btn ps-btn--sm ps-btn--active" : "ps-btn ps-btn--sm ps-btn--ghost", bound ? "已绑甩机" : "绑甩机");
+          sb.type = "button";
+          sb.addEventListener("click", function () { bindShake(sc); });
+          actRow.appendChild(sb);
+        }
+        box.appendChild(actRow);
+        scGrid.appendChild(box);
+      });
+    }
 
     var logEl = document.getElementById("auditLog");
     clearNode(logEl);
     var items = (st.audit_log || []).slice(-18).reverse();
+    if (!items.length) {
+      logEl.appendChild(el("div", "ps-empty", "暂无安全审计记录"));
+    }
     items.forEach(function (it) {
-      logEl.appendChild(el("div", it.ok ? "log-item" : "log-item err", "[" + it.event + "] " + it.message));
+      var row = el("div", it.ok ? "ph-log-item" : "ph-log-item is-err");
+      row.appendChild(el("span", "ph-log-evt", "[" + it.event + "]"));
+      row.appendChild(document.createTextNode(String(it.message || "")));
+      logEl.appendChild(row);
     });
   }
 
-  function fetchState() {
+  function fetchState(forceRebuild) {
     apiJson("GET", "/api/state").then(function (res) {
-      if (res.status === 200) renderState(res.data);
+      if (res.status === 200) renderState(res.data, Boolean(forceRebuild));
     }).catch(function () {});
   }
 
@@ -410,24 +582,15 @@ HOME_HTML = r"""<!doctype html>
     });
   });
 
-  function jumpPort(port) {
-    var proto = window.location.protocol || "http:";
-    var host = window.location.hostname || "127.0.0.1";
-    window.open(proto + "//" + host + ":" + port, "_blank", "noopener");
-  }
-  document.getElementById("jumpSkyBtn").addEventListener("click", function () { jumpPort(8785); });
-  document.getElementById("jumpDiveBtn").addEventListener("click", function () { jumpPort(8786); });
-  document.getElementById("jumpLockBtn").addEventListener("click", function () { jumpPort(8788); });
-  document.getElementById("jumpBubbleBtn").addEventListener("click", function () { jumpPort(8789); });
-  document.getElementById("jumpLensBtn").addEventListener("click", function () { jumpPort(8783); });
-
   function runNatural(text, confirmed) {
     var t = String(text || "").trim();
     if (!t) { showToast("请输入指令"); return; }
     apiJson("POST", "/api/command", { text: t, confirmed: Boolean(confirmed) }).then(function (res) {
       if (res.status === 403 && (res.data.needs_confirm || res.data.blocked)) {
-        if (!confirmed && window.confirm("安全拦截：" + (res.data.message || "敏感/高危操作") + "\n是否人工显式确认执行？")) {
-          runNatural(t, true);
+        if (!confirmed) {
+          openConfirm("安全拦截提示", (res.data.message || "敏感或高危操作") + "，是否人工显式确认执行？", function () {
+            runNatural(t, true);
+          });
           return;
         }
       }
@@ -453,9 +616,9 @@ HOME_HTML = r"""<!doctype html>
   window.setInterval(fetchState, 3000);
 })();
 </script>
-</body>
-</html>
+</body></html>
 """
+)
 
 
 class PineHomeServer:

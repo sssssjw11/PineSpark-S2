@@ -50,6 +50,7 @@ from pinecore.ui import (  # noqa: E402
     ToastBanner,
     TouchFeedback,
     draw_button,
+    draw_panel,
     draw_pill,
     draw_progress_bar,
     draw_rounded_rect,
@@ -60,6 +61,8 @@ from pinecore.ui import (  # noqa: E402
     layout_bottom_bar,
     load_board_font,
     make_color,
+    soft_border,
+    soft_surface,
     wrap_text,
 )
 
@@ -245,19 +248,19 @@ def _draw_threat_gauge(canvas, decision: Optional[TtcDecision]) -> None:
 
 
 def _draw_depth_legend(canvas) -> None:
-    """在纯深度热力图右上角绘制近红→远蓝紧凑色带图例。"""
-    lx = SCREEN_WIDTH - 146
-    ly = VIEW_RECT.y + 8
-    draw_rounded_rect(canvas, lx, ly, 138, 22, 11, fill=THEME["surface"], border=THEME["border"], border_thickness=1)
-    _safe_text(canvas, lx + 8, ly + 3, "近", THEME["danger"], scale=0.60)
-    bar_x = lx + 28
+    """在纯深度热力图右上角内缩绘制低眩光暗调色带图例（绝不压盖外框角标）。"""
+    lx = SCREEN_WIDTH - 152
+    ly = VIEW_RECT.y + 12
+    draw_rounded_rect(canvas, lx, ly, 134, 22, 6, fill=THEME["surface"], border=THEME["border_soft"], border_thickness=1)
+    _safe_text(canvas, lx + 8, ly + 4, "近", THEME["danger"], scale=0.58)
+    bar_x = lx + 26
     bar_w = 82
     steps = 14
     sw = max(2, bar_w // steps)
     for i in range(steps):
         d = 0.35 + (i / max(1, steps - 1)) * 4.65
         canvas.draw_rect(bar_x + i * sw, ly + 7, sw, 8, color=make_color(distance_to_turbo_rgb(d)), thickness=-1)
-    _safe_text(canvas, lx + 114, ly + 3, "远", (96, 165, 250), scale=0.60)
+    _safe_text(canvas, lx + 112, ly + 4, "远", THEME["muted"], scale=0.58)
 
 
 def render_sight_frame(
@@ -314,43 +317,9 @@ def render_sight_frame(
         st_txt, st_col = risk_lvl.label, r_col
 
     pills = [
-        {
-            "text": mode.label,
-            "fill": THEME["surface_alt"],
-            "border": SIGHT_ACCENT,
-            "fg": SIGHT_ACCENT,
-            "scale": 0.70,
-        },
-        {
-            "text": st_txt,
-            "fill": THEME["surface_alt"],
-            "border": st_col,
-            "fg": st_col,
-            "dot_rgb": st_col,
-            "scale": 0.70,
-        },
+        {"text": mode.label, "dot_rgb": SIGHT_ACCENT, "scale": 0.66},
+        {"text": st_txt, "dot_rgb": st_col, "scale": 0.66},
     ]
-    if strobe_on and mode == SightMode.CORRIDOR:
-        pills.append(
-            {
-                "text": "暗夜频闪",
-                "fill": THEME["warn"],
-                "border": THEME["warn"],
-                "fg": (10, 13, 18),
-                "scale": 0.68,
-            }
-        )
-    elif mode == SightMode.CORRIDOR:
-        pills.append(
-            {
-                "text": view_mode.label,
-                "fill": THEME["surface_alt"],
-                "border": SIGHT_ACCENT if view_mode == CorridorView.DEPTH else THEME["border"],
-                "fg": SIGHT_ACCENT if view_mode == CorridorView.DEPTH else THEME["text"],
-                "scale": 0.68,
-            }
-        )
-
     draw_top_bar(
         canvas,
         "PineSight Pro",
@@ -416,42 +385,44 @@ def render_sight_frame(
                 scale=0.64,
             )
 
-        # 5 区 L 型安全角标框 + 深炭黑圆角距离徽章（含状态光点与米数）
+        # 清剿 20 个碎视野绿 L 角标：仅保留 1 组外框光学角标 + 4 条低对比暗分割标尺
+        draw_viewfinder_corners(canvas, VIEW_RECT.x + 8, VIEW_RECT.y + 8, VIEW_RECT.w - 16, VIEW_RECT.h - 16, color=SIGHT_ACCENT, length=18, thickness=1)
         if corridor is not None:
+            div_col = make_color(THEME["border"])
+            oh_box = corridor.layout.boxes.get(CorridorZone.OVERHEAD)
+            gr_box = corridor.layout.boxes.get(CorridorZone.GROUND)
+            lt_box = corridor.layout.boxes.get(CorridorZone.LEFT)
+            rt_box = corridor.layout.boxes.get(CorridorZone.RIGHT)
+            top_y = _map_y_to_view(oh_box.y2, corridor.layout.height) if oh_box else (VIEW_RECT.y + 76)
+            bot_y = _map_y_to_view(gr_box.y1, corridor.layout.height) if gr_box else (VIEW_RECT.y + 220)
+            # 水平/垂直极细虚线分区标尺
+            for dx in range(16, SCREEN_WIDTH - 16, 18):
+                canvas.draw_line(dx, top_y, min(SCREEN_WIDTH - 16, dx + 8), top_y, color=div_col, thickness=1)
+                canvas.draw_line(dx, bot_y, min(SCREEN_WIDTH - 16, dx + 8), bot_y, color=div_col, thickness=1)
+            for lx_edge in (lt_box.x2 if lt_box else 205, rt_box.x1 if rt_box else 435):
+                for dy in range(top_y + 4, bot_y - 4, 16):
+                    canvas.draw_line(lx_edge, dy, lx_edge, min(bot_y - 4, dy + 8), color=div_col, thickness=1)
+
+            # 5 个静谧测距微标：安全态无亮框深灰底；仅警/危时点亮琥珀/砖红微条与轻边
             for zone, box in corridor.layout.boxes.items():
-                vx1 = box.x1 + 2
-                vx2 = box.x2 - 2
+                vx1, vx2 = box.x1 + 2, box.x2 - 2
                 vy1 = _map_y_to_view(box.y1, corridor.layout.height) + 2
-                vy2 = _map_y_to_view(box.y2, corridor.layout.height) - 2
                 vw = max(12, vx2 - vx1)
-                vh = max(12, vy2 - vy1)
                 z_dec = decision.zones.get(zone) if decision is not None else None
                 z_risk = z_dec.confirmed_risk if z_dec is not None else RiskLevel.CLEAR
+                is_alert = z_risk != RiskLevel.CLEAR
                 z_col = _risk_color(z_risk)
-                # 用精致 L 型角标替代满屏粗方框，留足间距避免相邻扇区粘连
-                draw_viewfinder_corners(
-                    canvas,
-                    vx1,
-                    vy1,
-                    vw,
-                    vh,
-                    color=z_col,
-                    length=14 if z_risk == RiskLevel.CLEAR else 20,
-                    thickness=2 if z_risk != RiskLevel.STOP else 3,
-                    inset=5,
-                )
                 reading = corridor.readings.get(zone)
                 d_txt = "--" if (reading is None or not math.isfinite(reading.min_distance_m)) else f"{reading.min_distance_m:.1f}m"
-                tag = f"{zone.label}!落差" if (reading is not None and reading.drop_off_risk) else f"{zone.label} {d_txt}"
-                badge_w = 104 if (reading is not None and reading.drop_off_risk) else 94
-                # 按扇区空间方位居中定位徽章，一眼区分 头顶/左/中/右/台阶
-                badge_x = max(8, min(SCREEN_WIDTH - badge_w - 8, vx1 + (vw - badge_w) // 2))
+                tag = f"{zone.label} 落差" if (reading is not None and reading.drop_off_risk) else f"{zone.label} {d_txt}"
+                badge_w = 96 if (reading is not None and reading.drop_off_risk) else 84
+                badge_x = max(14, min(SCREEN_WIDTH - badge_w - 14, vx1 + (vw - badge_w) // 2))
                 if zone == CorridorZone.OVERHEAD:
-                    badge_y = vy1 + 8
+                    badge_y = vy1 + 10
                 elif zone == CorridorZone.GROUND:
                     badge_y = min(VIEW_RECT.y2 - 64, vy1 + 10)
                 else:
-                    badge_y = vy1 + 12
+                    badge_y = vy1 + 14
                 draw_pill(
                     canvas,
                     badge_x,
@@ -459,11 +430,12 @@ def render_sight_frame(
                     badge_w,
                     22,
                     tag,
-                    fill=THEME["bg"],
-                    border=z_col,
+                    fill=soft_surface(z_col, 0.22) if is_alert else THEME["surface"],
+                    border=z_col if is_alert else None,
                     fg=THEME["text"],
-                    dot_rgb=z_col,
-                    scale=0.66,
+                    dot_rgb=z_col if is_alert else None,
+                    scale=0.64,
+                    radius=6,
                 )
 
         _draw_threat_gauge(canvas, decision)
@@ -611,21 +583,11 @@ def render_sight_frame(
             _safe_text(canvas, 54, y_cur, line, THEME["text"], scale=0.78)
             y_cur += 28
 
-    # 圆角信息条 y=358..404
-    draw_rounded_rect(
-        canvas,
-        INFO_RECT.x,
-        INFO_RECT.y,
-        INFO_RECT.w,
-        INFO_RECT.h,
-        9,
-        fill=THEME["surface"],
-        border=THEME["border_soft"],
-        border_thickness=1,
-    )
-    canvas.draw_circle(INFO_RECT.x + 16, INFO_RECT.y + 14, 4, color=make_color(st_col), thickness=-1)
-    _safe_text(canvas, INFO_RECT.x + 28, INFO_RECT.y + 5, _first_line(info_text, max_cols=34.0), THEME["text"], scale=0.76)
-    _safe_text(canvas, INFO_RECT.x + 28, INFO_RECT.y + 25, f"审计 {audit_count} 条  ·  误报样本 {fp_count} 条", THEME["muted"], scale=0.66)
+    # 圆角信息条（右侧去按钮边框，改为静谧文字 + 2×8 竖条）
+    draw_panel(canvas, INFO_RECT.x, INFO_RECT.y, INFO_RECT.w, INFO_RECT.h, radius=9, elevated=False)
+    canvas.draw_rect(INFO_RECT.x + 14, INFO_RECT.y + 10, 2, 12, color=make_color(st_col), thickness=-1)
+    _safe_text(canvas, INFO_RECT.x + 24, INFO_RECT.y + 5, _first_line(info_text, max_cols=34.0), THEME["text"], scale=0.74)
+    _safe_text(canvas, INFO_RECT.x + 24, INFO_RECT.y + 25, f"审计 {audit_count} 条  ·  误报样本 {fp_count} 条", THEME["muted"], scale=0.64)
     if mode == SightMode.CLOUD_QA:
         sensor_tag, sensor_col = "声卡已让出", THEME["ok"]
     elif corridor is not None and corridor.is_synthetic:
@@ -634,25 +596,13 @@ def render_sight_frame(
         sensor_tag, sensor_col = "B25爆闪", THEME["warn"]
     else:
         sensor_tag, sensor_col = "深度在线", SIGHT_ACCENT
-    draw_pill(
-        canvas,
-        INFO_RECT.x2 - 110,
-        INFO_RECT.y + 11,
-        98,
-        24,
-        sensor_tag,
-        fill=THEME["surface_alt"],
-        border=THEME["border"],
-        fg=sensor_col,
-        scale=0.66,
-    )
+    canvas.draw_rect(INFO_RECT.x2 - 86, INFO_RECT.y + 19, 2, 8, color=make_color(sensor_col), thickness=-1)
+    _safe_text(canvas, INFO_RECT.x2 - 78, INFO_RECT.y + 15, sensor_tag, THEME["muted"], scale=0.64)
 
-    # 底栏克制化按钮
+    # 底栏整治：误报反馈降级 secondary，退出强锁 exit，全屏仅「问云端」1 颗实心主 CTA
     for btn in buttons:
         is_pressed = bool(feedback and feedback.is_pressed(btn.action, ts))
-        if btn.action == "false_positive":
-            draw_button(canvas, btn, variant="danger_outline", accent=THEME["warn"], pressed=is_pressed)
-        elif btn.action == "cloud_qa":
+        if btn.action == "cloud_qa":
             draw_button(canvas, btn, variant="primary", accent=SIGHT_ACCENT, pressed=is_pressed)
         elif btn.action == "toggle_view":
             lbl = "实景HUD" if view_mode == CorridorView.DEPTH else "深度图"
@@ -665,7 +615,7 @@ def render_sight_frame(
                 pressed=is_pressed,
             )
         elif btn.action == "quit":
-            draw_button(canvas, btn, variant="danger_outline", accent=THEME["danger"], pressed=is_pressed)
+            draw_button(canvas, btn, variant="exit", accent=SIGHT_ACCENT, pressed=is_pressed)
         else:
             draw_button(canvas, btn, variant="secondary", accent=SIGHT_ACCENT, pressed=is_pressed)
 

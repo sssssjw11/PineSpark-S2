@@ -38,6 +38,7 @@ from pinecore.ui import (  # noqa: E402
     TouchFeedback,
     TouchGestureTracker,
     draw_button,
+    draw_panel,
     draw_pill,
     draw_progress_bar,
     draw_rounded_rect,
@@ -48,6 +49,8 @@ from pinecore.ui import (  # noqa: E402
     layout_bottom_bar,
     load_board_font,
     make_color,
+    soft_border,
+    soft_surface,
     wrap_text,
 )
 
@@ -98,10 +101,10 @@ def build_bottom_buttons(auto_mode: bool) -> List[Rect]:
     return layout_bottom_bar(
         [
             ("自动中" if auto_mode else "建议中", "toggle_auto"),
-            ("套用", "apply_rec"),
             ("舒缓", "preset:relax"),
             ("派对", "preset:party"),
             ("护眼", "preset:focus"),
+            ("助眠", "preset:sleep"),
             ("退出", "quit"),
         ],
         width=SCREEN_WIDTH,
@@ -254,29 +257,16 @@ class PineMoodApp:
             "PineMood",
             accent=MOOD_ACCENT,
             pills=[
-                {
-                    "text": "端侧离线",
-                    "fill": THEME["surface_alt"],
-                    "border": THEME["ok"],
-                    "fg": THEME["ok"],
-                    "dot_rgb": THEME["ok"],
-                    "scale": 0.62,
-                },
-                {
-                    "text": "自动导演" if self.auto_mode else "建议模式",
-                    "fill": THEME["surface_alt"],
-                    "border": MOOD_ACCENT if self.auto_mode else THEME["border"],
-                    "fg": MOOD_ACCENT if self.auto_mode else THEME["text"],
-                    "scale": 0.62,
-                },
+                {"text": "端侧离线", "dot_rgb": THEME["ok"], "scale": 0.62},
+                {"text": "自动导演" if self.auto_mode else "建议模式", "dot_rgb": MOOD_ACCENT if self.auto_mode else THEME["border"], "scale": 0.62},
             ],
             fn_hint="[Fn]套用",
             telemetry=self.telemetry.temp_badge(),
             fps=fps,
         )
 
-        # 左区：实景取景 + 动态情绪色人脸框
-        draw_rounded_rect(canvas, CAM_BOX.x, CAM_BOX.y, CAM_BOX.w, CAM_BOX.h, 12, fill=THEME["surface"], border=dom_col, border_thickness=1)
+        # 左区：实景取景（回归 border_soft，去亮彩全框噪音）
+        draw_panel(canvas, CAM_BOX.x, CAM_BOX.y, CAM_BOX.w, CAM_BOX.h, radius=10, elevated=False)
         if cam_img is not None and HAS_MAIX:
             try:
                 view_img = cam_img.resize(CAM_BOX.w - 8, CAM_BOX.h - 52)
@@ -284,7 +274,7 @@ class PineMoodApp:
             except Exception:
                 pass
         else:
-            canvas.draw_rect(CAM_BOX.x + 4, CAM_BOX.y + 4, CAM_BOX.w - 8, CAM_BOX.h - 52, color=make_color((16, 22, 32)), thickness=-1)
+            canvas.draw_rect(CAM_BOX.x + 4, CAM_BOX.y + 4, CAM_BOX.w - 8, CAM_BOX.h - 52, color=make_color(THEME["inset"]), thickness=-1)
 
         if self._last_face_box is not None and snap.face_detected:
             fx, fy, fw, fh = self._last_face_box
@@ -294,7 +284,7 @@ class PineMoodApp:
             ry = CAM_BOX.y + 4 + round(fy * sy)
             rw = max(44, min(CAM_BOX.w - 16, round(fw * sx)))
             rh = max(48, min(CAM_BOX.h - 60, round(fh * sy)))
-            draw_viewfinder_corners(canvas, rx, ry, rw, rh, color=dom_col, length=18, thickness=3)
+            draw_viewfinder_corners(canvas, rx, ry, rw, rh, color=dom_col, length=16, thickness=2)
             draw_pill(
                 canvas,
                 rx,
@@ -303,76 +293,65 @@ class PineMoodApp:
                 20,
                 f"{snap.dominant_zh} {round(snap.confidence * 100)}%",
                 fill=THEME["surface"],
-                border=dom_col,
-                fg=dom_col,
+                border=None,
+                fg=THEME["text"],
                 dot_rgb=dom_col,
                 scale=0.56,
+                radius=5,
             )
         else:
-            draw_viewfinder_corners(canvas, CAM_BOX.x + 76, CAM_BOX.y + 48, 162, 146, color=THEME["border"], length=20, thickness=2)
-            _safe_text(canvas, CAM_BOX.x + 96, CAM_BOX.y + 114, "等待人脸入镜…", THEME["muted"], scale=0.70)
+            draw_viewfinder_corners(canvas, CAM_BOX.x + 76, CAM_BOX.y + 48, 162, 146, color=THEME["border"], length=18, thickness=1)
+            # 深暗半实心无框胶囊背板确保高对比度 >7:1
+            draw_pill(canvas, CAM_BOX.x + 92, CAM_BOX.y + 108, 130, 26, "等待人脸入镜…", fill=THEME["bg"], border=None, fg=THEME["text"], scale=0.66, radius=6)
 
         # 左区底部情绪主标签条
-        _safe_text(canvas, CAM_BOX.x + 12, CAM_BOX.y2 - 36, f"当前情绪：{snap.dominant_zh}", dom_col, scale=0.80)
-        draw_pill(
-            canvas,
-            CAM_BOX.x2 - 110,
-            CAM_BOX.y2 - 36,
-            98,
-            24,
-            "零上传人脸",
-            fill=THEME["bg"],
-            border=THEME["ok"],
-            fg=THEME["ok"],
-            scale=0.56,
-        )
+        _safe_text(canvas, CAM_BOX.x + 14, CAM_BOX.y2 - 36, f"当前情绪 · {snap.dominant_zh}", THEME["text"], scale=0.78)
+        canvas.draw_rect(CAM_BOX.x2 - 86, CAM_BOX.y2 - 31, 2, 10, color=make_color(THEME["ok"]), thickness=-1)
+        _safe_text(canvas, CAM_BOX.x2 - 78, CAM_BOX.y2 - 34, "零上传人脸", THEME["muted"], scale=0.58)
 
-        # 右区：7 类微表情能量条 + 滞回防抖进度 + 推荐米家氛围卡
-        draw_rounded_rect(canvas, SIDE_BOX.x, SIDE_BOX.y, SIDE_BOX.w, SIDE_BOX.h, 12, fill=THEME["surface"], border=THEME["border"], border_thickness=1)
-        _safe_text(canvas, SIDE_BOX.x + 12, SIDE_BOX.y + 10, "7 类微表情实时能量", MOOD_ACCENT, scale=0.74)
+        # 右区：仅 Top 1 主导情绪点亮主题色，其余 6 条沉降灰蓝轨道；拆嵌套小框改 1px 分割线
+        draw_panel(canvas, SIDE_BOX.x, SIDE_BOX.y, SIDE_BOX.w, SIDE_BOX.h, radius=10, accent_bar=MOOD_ACCENT)
+        _safe_text(canvas, SIDE_BOX.x + 16, SIDE_BOX.y + 10, "7 类微表情实时能量", THEME["text"], scale=0.72)
         for i, lbl in enumerate(EMOTION_LABELS):
             ey = SIDE_BOX.y + 38 + i * 22
             val = float(snap.scores.get(lbl, 0.0))
-            col = EMOTION_COLORS.get(lbl, MOOD_ACCENT)
             is_dom = lbl == snap.dominant
-            _safe_text(canvas, SIDE_BOX.x + 12, ey + 1, EMOTION_ZH[lbl], col if is_dom else THEME["muted"], scale=0.60)
-            draw_progress_bar(canvas, SIDE_BOX.x + 62, ey + 4, 174, 10, val, fill_rgb=col)
-            _safe_text(canvas, SIDE_BOX.x + 244, ey + 1, f"{round(val * 100):2d}%", THEME["text"] if is_dom else THEME["muted"], scale=0.56)
+            bar_col = MOOD_ACCENT if is_dom else THEME["surface_hi"]
+            _safe_text(canvas, SIDE_BOX.x + 16, ey + 1, EMOTION_ZH[lbl], THEME["text"] if is_dom else THEME["muted"], scale=0.60)
+            draw_progress_bar(canvas, SIDE_BOX.x + 64, ey + 5, 172, 8, val, track_rgb=THEME["inset"], fill_rgb=bar_col)
+            _safe_text(canvas, SIDE_BOX.x + 244, ey + 1, f"{round(val * 100):2d}%", THEME["text"] if is_dom else THEME["border"], scale=0.56)
 
-        # 滞回防抖条 + 推荐米家氛围卡
         cd_txt = f"冷却 {snap.cooldown_left:.0f}s" if snap.cooldown_left > 0.1 else "就绪可切"
-        _safe_text(canvas, SIDE_BOX.x + 12, SIDE_BOX.y + 196, f"稳定确认进度 · {cd_txt}", THEME["muted"], scale=0.58)
-        draw_progress_bar(canvas, SIDE_BOX.x + 12, SIDE_BOX.y + 216, SIDE_BOX.w - 24, 8, snap.hold_progress, fill_rgb=rec_col)
+        _safe_text(canvas, SIDE_BOX.x + 16, SIDE_BOX.y + 196, f"稳定确认进度 · {cd_txt}", THEME["muted"], scale=0.58)
+        draw_progress_bar(canvas, SIDE_BOX.x + 16, SIDE_BOX.y + 216, SIDE_BOX.w - 32, 6, snap.hold_progress, track_rgb=THEME["inset"], fill_rgb=MOOD_ACCENT)
 
-        rec_card = Rect(SIDE_BOX.x + 10, SIDE_BOX.y + 232, SIDE_BOX.w - 20, 52, "立即套用", "apply_rec")
-        draw_rounded_rect(canvas, rec_card.x, rec_card.y, rec_card.w, rec_card.h, 10, fill=THEME["surface_alt"], border=rec_col, border_thickness=1)
-        _safe_text(canvas, rec_card.x + 10, rec_card.y + 8, f"推荐：{snap.recommended_label}", rec_col, scale=0.72)
-        _safe_text(canvas, rec_card.x + 10, rec_card.y + 30, _first_line(str(rec_preset["desc"]), 26.0), THEME["muted"], scale=0.56)
-        r_apply = Rect(rec_card.x2 - 84, rec_card.y + 10, 76, 32, "立即套用", "apply_rec")
-        draw_button(canvas, r_apply, accent=rec_col, variant="primary", pressed=self.feedback.is_pressed("apply_rec"), scale=0.60)
+        # 拆除嵌套边框：一条 1px 暗灰分割线 + 裸露式推荐区 + 全屏唯一主 CTA「立即套用」
+        canvas.draw_line(SIDE_BOX.x + 16, SIDE_BOX.y + 234, SIDE_BOX.x2 - 16, SIDE_BOX.y + 234, color=make_color(THEME["border_soft"]), thickness=1)
+        _safe_text(canvas, SIDE_BOX.x + 16, SIDE_BOX.y + 244, f"推荐：{snap.recommended_label}", THEME["text"], scale=0.74)
+        _safe_text(canvas, SIDE_BOX.x + 16, SIDE_BOX.y + 266, _first_line(str(rec_preset["desc"]), 24.0), THEME["muted"], scale=0.56)
+        r_apply = Rect(SIDE_BOX.x2 - 92, SIDE_BOX.y + 246, 78, 34, "立即套用", "apply_rec")
+        draw_button(canvas, r_apply, accent=MOOD_ACCENT, variant="primary", pressed=self.feedback.is_pressed("apply_rec"), scale=0.62)
         self._touch_regions = [r_apply]
 
         # 底部状态条
-        draw_rounded_rect(canvas, FOOT_BOX.x, FOOT_BOX.y, FOOT_BOX.w, FOOT_BOX.h, 10, fill=THEME["surface"], border=THEME["border_soft"], border_thickness=1)
+        draw_panel(canvas, FOOT_BOX.x, FOOT_BOX.y, FOOT_BOX.w, FOOT_BOX.h, radius=9)
         active_lbl = str(MOOD_PRESETS.get(self.fsm.active_mood, MOOD_PRESETS["focus"])["label"])
-        _safe_text(canvas, FOOT_BOX.x + 14, FOOT_BOX.y + 8, f"当前氛围：{active_lbl}  ·  联动次数：{self._apply_count}  ·  仅操作米家安全设备", THEME["text"], scale=0.64)
-        _safe_text(canvas, FOOT_BOX.x + 14, FOOT_BOX.y + 29, _first_line(self._status, 52.0), THEME["muted"], scale=0.58)
+        _safe_text(canvas, FOOT_BOX.x + 16, FOOT_BOX.y + 8, f"当前氛围：{active_lbl}  ·  联动次数：{self._apply_count}  ·  仅操作米家安全设备", THEME["text"], scale=0.64)
+        _safe_text(canvas, FOOT_BOX.x + 16, FOOT_BOX.y + 29, _first_line(self._status, 52.0), THEME["muted"], scale=0.58)
 
-        # 底栏 6 键
+        # 底栏 6 键：退出强锁 exit，取消重复粉色主 CTA（右侧「立即套用」独占焦点）
         canvas.draw_rect(0, 418, SCREEN_WIDTH, SCREEN_HEIGHT - 418, color=make_color(THEME["surface"]), thickness=-1)
         canvas.draw_line(0, 418, SCREEN_WIDTH, 418, color=make_color(THEME["border_soft"]), thickness=1)
         for rect in buttons:
             if rect.action == "quit":
-                var = "danger_outline"
+                var = "exit"
             elif rect.action == "toggle_auto":
                 var = "active" if self.auto_mode else "secondary"
-            elif rect.action == "apply_rec":
-                var = "primary"
             else:
                 var = "secondary"
             draw_button(canvas, rect, accent=MOOD_ACCENT, variant=var, pressed=self.feedback.is_pressed(rect.action), scale=0.70)
 
-        draw_toast(canvas, self.toast, y=58)
+        draw_toast(canvas, self.toast, y=50)
 
     def run_dry(self, smoke_sec: float = 0.1) -> int:
         t0 = time.monotonic()

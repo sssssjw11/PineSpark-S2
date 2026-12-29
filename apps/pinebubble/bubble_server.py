@@ -17,6 +17,13 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, Dict, Optional
 
+from pinecore.web_theme import (
+    MATRIX_NAV_JS,
+    build_base_css,
+    build_footer_html,
+    build_header_html,
+)
+
 DEFAULT_HOST = "0.0.0.0"
 DEFAULT_PORT = 8789
 MAX_JSON_BYTES = 6 * 1024 * 1024
@@ -36,121 +43,151 @@ def detect_lan_ip() -> str:
     return "127.0.0.1"
 
 
-BUBBLE_HTML = r"""<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>PineBubble · 24合一潮玩泡泡工坊</title>
-<style>
-  :root { --bg:#090d14; --card:#121826; --alt:#1a2235; --brd:#2a3550; --acc:#e879f9; --acc2:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --txt:#f1f5f9; --mut:#94a3b8; }
-  * { box-sizing:border-box; margin:0; padding:0; }
-  body { font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--txt); padding:14px; }
-  .wrap { max-width:1040px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
-  .top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; background:var(--card); border:1px solid var(--brd); border-radius:16px; padding:12px 16px; }
-  .brand { display:flex; align-items:center; gap:10px; font-weight:800; font-size:17px; }
-  .orb { width:14px; height:14px; border-radius:50%; background:radial-gradient(circle at 30% 30%,#f5d0fe,#e879f9 55%,#7e22ce); display:inline-block; }
-  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-  .btn { border:1px solid var(--brd); background:var(--alt); color:var(--txt); border-radius:99px; padding:7px 13px; font-size:12px; font-weight:600; cursor:pointer; }
-  .btn.acc { background:var(--acc); color:#1f0728; border-color:#f5d0fe; }
-  .btn.sky { background:rgba(56,189,248,.16); border-color:var(--acc2); color:#bae6fd; }
-  .btn.active { border-color:var(--acc); background:rgba(232,121,249,.22); color:#fae8ff; }
-  .grid { display:grid; grid-template-columns:1.15fr 1fr; gap:12px; }
-  .card { background:var(--card); border:1px solid var(--brd); border-radius:16px; padding:14px; display:flex; flex-direction:column; gap:10px; }
-  .card h2 { font-size:14px; color:#f5d0fe; display:flex; justify-content:space-between; align-items:center; }
-  .modes { display:grid; grid-template-columns:repeat(auto-fill,minmax(108px,1fr)); gap:7px; }
-  .tile { border:1px solid var(--brd); background:var(--alt); color:var(--txt); border-radius:12px; padding:9px 8px; text-align:left; cursor:pointer; display:flex; flex-direction:column; gap:3px; }
-  .tile .t { font-size:13px; font-weight:700; }
-  .tile .s { font-size:11px; color:var(--mut); }
-  .tile.on { border-color:var(--acc); background:rgba(232,121,249,.20); }
-  .field { display:flex; flex-direction:column; gap:5px; }
-  .field label { font-size:12px; color:var(--mut); }
-  input[type=text], textarea { width:100%; background:#0c111c; border:1px solid var(--brd); color:var(--txt); border-radius:10px; padding:8px 10px; font-size:13px; outline:none; }
-  textarea { min-height:66px; resize:vertical; }
-  .kpi-bar { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
-  .kpi { background:var(--alt); border:1px solid var(--brd); border-radius:12px; padding:8px 10px; }
-  .kpi .k { font-size:11px; color:var(--mut); }
-  .kpi .v { font-size:15px; font-weight:800; margin-top:2px; }
-  .toast { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:#1c1328; border:1px solid var(--acc); color:#fae8ff; padding:8px 18px; border-radius:99px; font-size:12px; display:none; z-index:99; }
-  @media (max-width:820px) { .grid { grid-template-columns:1fr; } .kpi-bar { grid-template-columns:repeat(2,1fr); } }
-</style>
-</head>
-<body>
-<div class="toast" id="toast"></div>
-<div class="wrap">
-  <div class="top">
-    <div class="brand"><span class="orb"></span><span>PineBubble · 24合一潮玩工坊</span></div>
-    <div class="row">
-      <button class="btn" id="jHome">米家 :8787</button>
-      <button class="btn" id="jLock">哨兵 :8788</button>
-      <button class="btn" id="jSky">SkyDrive :8785</button>
-      <button class="btn" id="jDive">Dive :8786</button>
-      <button class="btn acc" id="btnHub">回泡泡首页</button>
-    </div>
-  </div>
+_BUBBLE_EXTRA_CSS = r"""
+.bb-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; }
+.bb-modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
+.bb-tile {
+  position: relative;
+  border: 1px solid var(--hairline);
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+  border-radius: var(--r-inner);
+  padding: 10px 11px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-family: var(--font-sans);
+  box-shadow: var(--specular-top);
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.bb-tile:hover { background: var(--bg-hover); border-color: var(--hairline-hi); }
+.bb-tile.is-active { background: var(--accent-soft); border-color: var(--accent-border); }
+.bb-tile-head { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--ink-primary); }
+.bb-tile-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--hairline-hi); flex-shrink: 0; }
+.bb-tile.is-active .bb-tile-dot { background: var(--accent); }
+.bb-tile-sub { font-size: 12px; color: var(--ink-secondary); line-height: 1.4; }
+.bb-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.bb-form { display: flex; flex-direction: column; gap: 14px; }
+.bb-field { display: flex; flex-direction: column; gap: 6px; }
+.bb-label { font-size: 13px; font-weight: 500; color: var(--ink-secondary); }
+.bb-file-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bb-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.bb-file-input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bb-file-name { font-size: 13px; color: var(--ink-secondary); }
+.bb-divider { height: 1px; background: var(--hairline); }
+.bb-divider-gap { margin: 14px 0 12px; }
+.bb-sec-h2 { margin: 0; font-size: 14px; }
+.bb-cat-meta { font-size: 12px; color: var(--ink-muted); font-weight: 500; }
+.bb-grow { flex: 1; min-width: 180px; }
+@media(max-width:860px) { .bb-grid { grid-template-columns: 1fr; } }
+"""
 
-  <div class="kpi-bar">
-    <div class="kpi"><div class="k">当前玩法</div><div class="v" id="kMode">泡泡首页</div></div>
-    <div class="kpi"><div class="k">累计功德</div><div class="v" id="kMerit">0</div></div>
-    <div class="kpi"><div class="k">萌宠好感</div><div class="v" id="kPet">20</div></div>
-    <div class="kpi"><div class="k">痛屏素材</div><div class="v" id="kBadge">4 张</div></div>
-  </div>
+BUBBLE_HTML = (
+    '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8" />'
+    '<meta name="viewport" content="width=device-width,initial-scale=1" />'
+    "<title>PineBubble · 24合一潮玩泡泡工坊</title>"
+    f"<style>{build_base_css('pinebubble', _BUBBLE_EXTRA_CSS)}</style>"
+    "</head><body>"
+    '<div class="ps-toast" id="toast" role="status" aria-live="polite"></div>'
+    '<div class="ps-wrap">'
+    + build_header_html(
+        "pinebubble",
+        "PineBubble · 24 合一潮玩工坊",
+        subtitle="OPPO Bubble 社区爆改合集与松果真机传感器融合控制台",
+        badge_id="modePill",
+        badge_text="泡泡首页",
+        dot_id="modeDot",
+    )
+    + r"""
+  <section class="ps-kpi-grid" aria-label="实时状态概览">
+    <div class="ps-kpi"><div class="ps-kpi-label">当前玩法</div><div class="ps-kpi-val" id="kMode">泡泡首页</div></div>
+    <div class="ps-kpi"><div class="ps-kpi-label">累计功德</div><div class="ps-kpi-val" id="kMerit">0</div></div>
+    <div class="ps-kpi"><div class="ps-kpi-label">萌宠好感</div><div class="ps-kpi-val" id="kPet">20</div></div>
+    <div class="ps-kpi"><div class="ps-kpi-label">痛屏素材</div><div class="ps-kpi-val" id="kBadge">4 张</div></div>
+  </section>
 
-  <div class="grid">
-    <div class="card">
-      <h2><span>24 合一遥控器（点击秒切板端屏幕）</span><span style="font-size:11px;color:#94a3b8" id="catHint">全部分类</span></h2>
-      <div class="row" id="catTabs"></div>
-      <div class="modes" id="modeGrid"></div>
-      <div class="row">
-        <button class="btn acc" id="btnPet">撸泡泡酱 +2</button>
-        <button class="btn sky" id="btnMuyu">敲木鱼 +1</button>
-        <button class="btn" id="btnSpin">摇吃啥转盘</button>
-        <button class="btn" id="btnNext">切换下一张</button>
+  <main class="bb-grid">
+    <section class="ps-panel">
+      <div class="ps-sec-title">
+        <h2 class="ps-sec-lead bb-sec-h2">24 合一模式遥控</h2>
+        <span class="bb-cat-meta" id="catHint">全部 24 项</span>
       </div>
-    </div>
+      <div class="bb-tabs" id="catTabs"></div>
+      <div class="bb-modes" id="modeGrid"></div>
+      <div class="bb-divider bb-divider-gap"></div>
+      <div class="ps-row">
+        <button type="button" class="ps-btn ps-btn--sm" id="btnHub">回首页</button>
+        <button type="button" class="ps-btn ps-btn--sm" id="btnPet">撸泡泡酱 +2</button>
+        <button type="button" class="ps-btn ps-btn--sm" id="btnMuyu">敲木鱼 +1</button>
+        <button type="button" class="ps-btn ps-btn--sm" id="btnSpin">摇吃啥转盘</button>
+        <button type="button" class="ps-btn ps-btn--sm" id="btnNext">切换下一张</button>
+      </div>
+    </section>
 
-    <div class="card">
-      <h2>自定义上屏工坊（实时推送松果）</h2>
-      <div class="field">
-        <label>1. 上传电子吧唧 / 痛屏图片（JPG/PNG，自动切换展示）</label>
-        <div class="row">
-          <input type="file" id="badgeFile" accept="image/png,image/jpeg" style="color:#94a3b8;font-size:12px" />
-          <button class="btn acc" id="btnUpload">上传上屏</button>
+    <section class="ps-panel">
+      <h2 class="ps-sec-title"><span class="ps-sec-lead">自定义上屏工坊</span></h2>
+      <div class="bb-form">
+        <div class="bb-field">
+          <label class="bb-label" for="badgeFile">1. 电子吧唧痛屏图片（JPG / PNG）</label>
+          <div class="bb-file-row">
+            <input class="bb-file-input" type="file" id="badgeFile" accept="image/png,image/jpeg" />
+            <label class="ps-btn ps-btn--sm" for="badgeFile">选择图片</label>
+            <span class="bb-file-name" id="filePicked">未选择文件</span>
+            <button type="button" class="ps-btn ps-btn--primary ps-btn--sm" id="btnUpload">上传上屏</button>
+          </div>
+        </div>
+        <div class="bb-divider"></div>
+        <div class="bb-field">
+          <label class="bb-label" for="txtQuick">2. 电子嘴替 / 手持弹幕 / 双语翻译</label>
+          <input class="ps-input" type="text" id="txtQuick" placeholder="输入一句宣言、弹幕或要翻译的短句" />
+          <div class="ps-row">
+            <button type="button" class="ps-btn ps-btn--sm" id="btnMouth">设为嘴替</button>
+            <button type="button" class="ps-btn ps-btn--sm" id="btnDanmaku">发手持弹幕</button>
+            <button type="button" class="ps-btn ps-btn--sm" id="btnTrans">双语大字翻译</button>
+          </div>
+        </div>
+        <div class="bb-divider"></div>
+        <div class="bb-field">
+          <label class="bb-label" for="txtPrompt">3. 口播提词稿（说话滚动，停顿悬停）</label>
+          <textarea class="ps-textarea" id="txtPrompt" placeholder="粘贴你的口播台词，推送后自动切换到提词器"></textarea>
+          <div class="ps-row">
+            <button type="button" class="ps-btn ps-btn--sm" id="btnPrompt">推送提词稿</button>
+          </div>
+        </div>
+        <div class="bb-divider"></div>
+        <div class="bb-field">
+          <label class="bb-label" for="txtFood">4. 今天吃啥菜单（逗号隔开）</label>
+          <div class="ps-row">
+            <input class="ps-input bb-grow" type="text" id="txtFood" placeholder="如：火锅，烤肉，拉面，轻食" />
+            <button type="button" class="ps-btn ps-btn--sm" id="btnFood">更新并开转</button>
+          </div>
+        </div>
+        <div class="bb-divider"></div>
+        <div class="bb-field">
+          <label class="bb-label" for="txtQr">5. 自定义名片二维码</label>
+          <div class="ps-row">
+            <input class="ps-input bb-grow" type="text" id="txtQr" placeholder="输入网址、微信号或文本" />
+            <button type="button" class="ps-btn ps-btn--sm" id="btnQr">生成名片码</button>
+          </div>
         </div>
       </div>
-      <div class="field">
-        <label>2. 电子嘴替 / 手持应援弹幕</label>
-        <input type="text" id="txtQuick" placeholder="例如：别催了在写了 / PINE SPARK 全场焦点!" />
-        <div class="row">
-          <button class="btn sky" id="btnMouth">设为电子嘴替</button>
-          <button class="btn acc" id="btnDanmaku">发手持弹幕</button>
-          <button class="btn" id="btnTrans">双语大字翻译</button>
-        </div>
-      </div>
-      <div class="field">
-        <label>3. 口播提词稿（说话滚动，喝水自动暂停）</label>
-        <textarea id="txtPrompt" placeholder="粘贴你的口播台词，推送后自动切到提词器..."></textarea>
-        <div class="row">
-          <button class="btn sky" id="btnPrompt">推送提词稿</button>
-          <button class="btn" id="btnFood">更新吃啥菜单(逗号隔开)</button>
-        </div>
-      </div>
-      <div class="field">
-        <label>4. 自定义二维码名片内容（微信/小红书/链接/Wi-Fi）</label>
-        <div class="row">
-          <input type="text" id="txtQr" placeholder="输入文本或链接..." style="flex:1" />
-          <button class="btn acc" id="btnQr">生成名片码</button>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-<script>
+    </section>
+  </main>
+"""
+    + build_footer_html("pinebubble")
+    + '</div><script>'
+    + MATRIX_NAV_JS
+    + r"""
 (function () {
   var toastTimer = null;
   var activeCat = "all";
   var allModes = [];
+  var allCats = [];
   var currentMode = "hub";
+  var tileNodes = {};
+  var catBuilt = false;
 
   function showToast(msg) {
     var el = document.getElementById("toast");
@@ -166,75 +203,97 @@ BUBBLE_HTML = r"""<!doctype html>
     return fetch(url, opts).then(function (r) { return r.json(); });
   }
 
-  function jumpPort(port) {
-    var host = window.location.hostname || "127.0.0.1";
-    window.open(window.location.protocol + "//" + host + ":" + String(port) + "/", "_blank");
+  function syncActiveTiles() {
+    Object.keys(tileNodes).forEach(function (mid) {
+      var node = tileNodes[mid];
+      var isOn = mid === currentMode;
+      node.className = isOn ? "bb-tile is-active" : "bb-tile";
+      node.setAttribute("aria-pressed", isOn ? "true" : "false");
+    });
   }
 
-  function renderModes() {
+  function buildModeGrid() {
     var grid = document.getElementById("modeGrid");
     while (grid.firstChild) grid.removeChild(grid.firstChild);
+    tileNodes = {};
+    var visibleCount = 0;
     allModes.forEach(function (m) {
       if (activeCat !== "all" && m.category !== activeCat) return;
+      visibleCount += 1;
       var btn = document.createElement("button");
-      btn.className = "tile" + (m.mode_id === currentMode ? " on" : "");
-      var t = document.createElement("div");
-      t.className = "t";
-      t.textContent = m.title;
-      var s = document.createElement("div");
-      s.className = "s";
-      s.textContent = m.subtitle;
-      btn.appendChild(t);
-      btn.appendChild(s);
+      btn.type = "button";
+      btn.className = "bb-tile";
+      var head = document.createElement("div");
+      head.className = "bb-tile-head";
+      var dot = document.createElement("span");
+      dot.className = "bb-tile-dot";
+      var title = document.createElement("span");
+      title.textContent = m.title;
+      head.appendChild(dot);
+      head.appendChild(title);
+      var sub = document.createElement("div");
+      sub.className = "bb-tile-sub";
+      sub.textContent = m.subtitle;
+      btn.appendChild(head);
+      btn.appendChild(sub);
       btn.addEventListener("click", function () {
         api("POST", "/api/mode", { mode: m.mode_id }).then(function (d) {
           if (d.ok) {
             currentMode = m.mode_id;
+            syncActiveTiles();
             showToast("已切换到：" + m.title);
             refresh();
           }
-        });
+        }).catch(function () { showToast("切换失败，请检查板端连接"); });
       });
+      tileNodes[m.mode_id] = btn;
       grid.appendChild(btn);
     });
+    document.getElementById("catHint").textContent = "显示 " + visibleCount + " 项";
+    syncActiveTiles();
   }
 
-  function renderCats(cats) {
+  function buildCatTabs() {
     var box = document.getElementById("catTabs");
     while (box.firstChild) box.removeChild(box.firstChild);
-    var items = [{ id: "all", name: "全部 24" }].concat(cats || []);
+    var items = [{ id: "all", name: "全部 24" }].concat(allCats);
     items.forEach(function (c) {
       var b = document.createElement("button");
-      b.className = "btn" + (activeCat === c.id ? " active" : "");
+      b.type = "button";
+      b.className = activeCat === c.id ? "ps-btn ps-btn--active ps-btn--sm" : "ps-btn ps-btn--ghost ps-btn--sm";
       b.textContent = c.name;
       b.addEventListener("click", function () {
         activeCat = c.id;
-        renderCats(cats);
-        renderModes();
+        buildCatTabs();
+        buildModeGrid();
       });
       box.appendChild(b);
     });
+    catBuilt = true;
   }
 
   function refresh() {
     api("GET", "/api/status").then(function (d) {
       currentMode = d.mode || "hub";
-      document.getElementById("kMode").textContent = d.mode_title || currentMode;
+      var modeLabel = d.mode_title || currentMode;
+      document.getElementById("kMode").textContent = modeLabel;
+      document.getElementById("modePill").textContent = modeLabel;
       document.getElementById("kMerit").textContent = String(d.merit || 0);
       document.getElementById("kPet").textContent = String(d.pet_affection || 0);
       document.getElementById("kBadge").textContent = String(d.badge_count || 4) + " 张";
       if (!allModes.length && Array.isArray(d.modes)) {
         allModes = d.modes;
-        renderCats(d.categories || []);
+        allCats = d.categories || [];
+        if (!catBuilt) buildCatTabs();
+        buildModeGrid();
+      } else {
+        syncActiveTiles();
       }
-      renderModes();
-    }).catch(function () {});
+    }).catch(function () {
+      document.getElementById("modePill").textContent = "离线";
+    });
   }
 
-  document.getElementById("jHome").addEventListener("click", function () { jumpPort(8787); });
-  document.getElementById("jLock").addEventListener("click", function () { jumpPort(8788); });
-  document.getElementById("jSky").addEventListener("click", function () { jumpPort(8785); });
-  document.getElementById("jDive").addEventListener("click", function () { jumpPort(8786); });
   document.getElementById("btnHub").addEventListener("click", function () {
     api("POST", "/api/mode", { mode: "hub" }).then(function () { showToast("已返回泡泡首页"); refresh(); });
   });
@@ -245,15 +304,20 @@ BUBBLE_HTML = r"""<!doctype html>
     api("POST", "/api/action", { action: "muyu_strike" }).then(function (d) { showToast(d.message || "功德 +1"); refresh(); });
   });
   document.getElementById("btnSpin").addEventListener("click", function () {
-    api("POST", "/api/action", { action: "food_spin" }).then(function (d) { showToast(d.message || "转盘启动"); refresh(); });
+    api("POST", "/api/action", { action: "food_spin" }).then(function (d) { showToast(d.message || "转盘已启动"); refresh(); });
   });
   document.getElementById("btnNext").addEventListener("click", function () {
     api("POST", "/api/action", { action: "next_item" }).then(function (d) { showToast(d.message || "已切换"); refresh(); });
   });
 
+  document.getElementById("badgeFile").addEventListener("change", function (e) {
+    var files = e.target.files;
+    document.getElementById("filePicked").textContent = (files && files.length) ? files[0].name : "未选择文件";
+  });
+
   document.getElementById("btnMouth").addEventListener("click", function () {
     var v = document.getElementById("txtQuick").value.trim();
-    if (!v) return showToast("先输入一句话吧");
+    if (!v) return showToast("先输入一句话");
     api("POST", "/api/mouthpiece", { headline: v }).then(function (d) { showToast(d.message || "嘴替已上屏"); refresh(); });
   });
   document.getElementById("btnDanmaku").addEventListener("click", function () {
@@ -272,8 +336,8 @@ BUBBLE_HTML = r"""<!doctype html>
     api("POST", "/api/teleprompter", { script: v }).then(function (d) { showToast(d.message || "提词稿已更新"); refresh(); });
   });
   document.getElementById("btnFood").addEventListener("click", function () {
-    var v = document.getElementById("txtPrompt").value.trim();
-    if (!v) return showToast("在上方框里输入菜名并用逗号隔开");
+    var v = document.getElementById("txtFood").value.trim();
+    if (!v) return showToast("输入菜名并以逗号隔开");
     var arr = v.split(/[，,\n]+/).map(function (x) { return x.trim(); }).filter(Boolean);
     api("POST", "/api/food", { options: arr }).then(function (d) { showToast(d.message || "菜单已更新"); refresh(); });
   });
@@ -302,10 +366,8 @@ BUBBLE_HTML = r"""<!doctype html>
   refresh();
   setInterval(refresh, 3000);
 })();
-</script>
-</body>
-</html>
-"""
+</script></body></html>"""
+)
 
 
 class PineBubbleServer:

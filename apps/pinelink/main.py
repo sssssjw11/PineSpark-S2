@@ -46,8 +46,10 @@ from pinecore.ui import (  # noqa: E402
     ToastBanner,
     TouchFeedback,
     draw_button,
+    draw_panel,
     draw_pill,
     draw_progress_bar,
+    draw_qr_plate,
     draw_rounded_rect,
     draw_toast,
     draw_top_bar,
@@ -56,6 +58,8 @@ from pinecore.ui import (  # noqa: E402
     layout_bottom_bar,
     load_board_font,
     make_color,
+    soft_border,
+    soft_surface,
     wrap_text,
 )
 
@@ -104,7 +108,7 @@ _STEP_LABELS = ("看物", "审单", "控机")
 
 
 def build_ui_buttons(view_mode: str = "control") -> Tuple[List[Rect], List[Rect]]:
-    """按当前视图生成 `(中排 5 键, 底排 4 键)` 触控布局。"""
+    """按当前视图生成 `(中排 5 键轻导航, 底排 4 键主动作)` 触控布局。"""
     mid_row = layout_bottom_bar(
         [
             ("搜同款", "demo_taobao"),
@@ -115,7 +119,7 @@ def build_ui_buttons(view_mode: str = "control") -> Tuple[List[Rect], List[Rect]
         ],
         width=SCREEN_WIDTH,
         height=414,
-        bar_height=46,
+        bar_height=38,
         margin=10,
         gap=8,
     )
@@ -137,7 +141,7 @@ def build_ui_buttons(view_mode: str = "control") -> Tuple[List[Rect], List[Rect]
         bottom_items,
         width=SCREEN_WIDTH,
         height=SCREEN_HEIGHT,
-        bar_height=58,
+        bar_height=52,
         margin=10,
         gap=10,
     )
@@ -226,31 +230,20 @@ def _draw_3step_bar(canvas, x: int, y: int, w: int, state: LinkState) -> None:
 
 
 def _draw_native_qr_card(canvas, rect: Rect, matrix: Optional[List[List[bool]]], url_text: str) -> None:
-    """在左卡居中绘制高对比纯白圆角静区卡片 + 纯黑整像素原生 QR 矩阵。"""
-    draw_rounded_rect(
-        canvas,
-        rect.x - 1,
-        rect.y - 1,
-        rect.w + 2,
-        rect.h + 2,
-        10,
-        fill=THEME["surface"],
-        border=LINK_ACCENT,
-        border_thickness=1,
-    )
+    """在左卡居中绘制柔象牙纸白托盘 + 整像素原生 QR 矩阵（去刺眼亮紫框）。"""
+    draw_panel(canvas, rect.x, rect.y, rect.w, rect.h, radius=10, elevated=False)
     if matrix:
         n = len(matrix)
-        # 为纯白静区预留左右上下 >= 3~4 模块宽度，整像素缩放确保锐利无抗锯齿
         card_side = 196
         card_x = rect.x + (rect.w - card_side) // 2
-        card_y = rect.y + 10
-        draw_rounded_rect(canvas, card_x, card_y, card_side, card_side, 10, fill=THEME["white"])
+        card_y = rect.y + 12
+        inner = draw_qr_plate(canvas, card_x, card_y, card_side, card_side, radius=10, pad=10, border=THEME["border"])
 
-        mod_px = max(3, min(7, (card_side - 28) // n))
+        mod_px = max(3, min(7, (inner.w - 16) // n))
         qr_px = mod_px * n
-        ox = card_x + (card_side - qr_px) // 2
-        oy = card_y + (card_side - qr_px) // 2
-        black = make_color(THEME["black"])
+        ox = inner.x + (inner.w - qr_px) // 2
+        oy = inner.y + (inner.h - qr_px) // 2
+        black = make_color(THEME["bg"])
         for r, row in enumerate(matrix):
             y0 = oy + r * mod_px
             c = 0
@@ -259,82 +252,64 @@ def _draw_native_qr_card(canvas, rect: Rect, matrix: Optional[List[List[bool]]],
                     c_start = c
                     while c < n and row[c]:
                         c += 1
-                    # 水平游程合并矩形，绘制速度提升 3×
                     canvas.draw_rect(ox + c_start * mod_px, y0, (c - c_start) * mod_px, mod_px, color=black, thickness=-1)
                 else:
                     c += 1
     else:
         _safe_text(canvas, rect.x + 88, rect.y + 106, "二维码准备中", THEME["muted"], scale=0.76)
 
-    # 卡片下方高对比网址胶囊
-    draw_pill(
-        canvas,
-        rect.x + 14,
-        rect.y2 - 30,
-        rect.w - 28,
-        22,
-        _first_line(url_text, 30.0),
-        fill=THEME["bg"],
-        border=LINK_ACCENT,
-        fg=LINK_ACCENT,
-        dot_rgb=THEME["ok"],
-        scale=0.64,
-    )
+    # 无亮紫大框，按卡片真实像素宽度居中渲染等宽网址
+    clean_url = _first_line(url_text, 34.0)
+    from pinecore.ui import _measure_text as _ui_measure
+    tw, _th = _ui_measure(clean_url, 0.64)
+    _safe_text(canvas, rect.x + max(10, (rect.w - tw) // 2), rect.y2 - 26, clean_url, THEME["text"], scale=0.64)
 
 
 def _draw_skydrive_panel(canvas, rect: Rect, quota: Dict[str, Any], recent_items: List[VaultItem]) -> None:
-    """在右卡绘制 50 GB 随身 AI SkyDrive 容量仪表与最近文件列表。"""
-    draw_rounded_rect(canvas, rect.x, rect.y, rect.w, rect.h, 10, fill=THEME["surface"], border=THEME["border"], border_thickness=1)
-    _safe_text(canvas, rect.x + 14, rect.y + 12, "50GB 随身 AI 云盘", LINK_ACCENT, scale=0.80)
+    """在右卡绘制 50 GB 随身 AI SkyDrive 容量仪表与最近文件列表（单紫主题，去杂色）。"""
+    draw_panel(canvas, rect.x, rect.y, rect.w, rect.h, radius=10, accent_bar=LINK_ACCENT)
+    _safe_text(canvas, rect.x + 16, rect.y + 12, "随身 AI 云盘", THEME["text"], scale=0.80)
     free_gb = float(quota.get("free_gb", 0.0))
     total_gb = float(quota.get("total_gb", 58.0))
     used_pct = float(quota.get("used_pct", 15.0))
     count = int(quota.get("item_count", 0))
     vault_mb = float(quota.get("vault_used_mb", 0.0))
 
-    draw_pill(
-        canvas,
-        rect.x2 - 86,
-        rect.y + 10,
-        74,
-        22,
-        f"余{free_gb:.1f}G",
-        fill=THEME["surface_alt"],
-        border=THEME["ok"],
-        fg=THEME["ok"],
-        dot_rgb=THEME["ok"],
-        scale=0.62,
-    )
+    _safe_text(canvas, rect.x2 - 96, rect.y + 13, f"余 {free_gb:.1f} GB", THEME["ok"], scale=0.66)
     draw_progress_bar(
         canvas,
-        rect.x + 14,
+        rect.x + 16,
         rect.y + 42,
-        rect.w - 28,
-        10,
+        rect.w - 32,
+        6,
         used_pct / 100.0,
-        track_rgb=THEME["bg"],
+        track_rgb=THEME["inset"],
         fill_rgb=LINK_ACCENT,
-        border_rgb=THEME["border_soft"],
+        border_rgb=None,
     )
-    stat_txt = f"总{total_gb:.1f}G · 已归档 {count} 项 ({vault_mb:.1f}MB)"
-    _safe_text(canvas, rect.x + 14, rect.y + 58, _first_line(stat_txt, 38.0), THEME["muted"], scale=0.62)
-    canvas.draw_line(rect.x + 12, rect.y + 78, rect.x2 - 12, rect.y + 78, color=make_color(THEME["border_soft"]), thickness=1)
+    stat_txt = f"已用 {used_pct:.0f}% · 总 {total_gb:.1f}G · 归档 {count} 项"
+    _safe_text(canvas, rect.x + 16, rect.y + 56, _first_line(stat_txt, 38.0), THEME["muted"], scale=0.60)
+    canvas.draw_line(rect.x + 14, rect.y + 78, rect.x2 - 14, rect.y + 78, color=make_color(THEME["border_soft"]), thickness=1)
 
-    row_y = rect.y + 86
+    row_y = rect.y + 88
     if not recent_items:
-        _safe_text(canvas, rect.x + 16, row_y + 12, "暂无入库文件", THEME["text"], scale=0.72)
-        _safe_text(canvas, rect.x + 16, row_y + 38, "1. 手机相机扫左侧二维码直连", THEME["muted"], scale=0.64)
-        _safe_text(canvas, rect.x + 16, row_y + 60, "2. 点「拍入云盘」实时存镜头帧", THEME["muted"], scale=0.64)
-        _safe_text(canvas, rect.x + 16, row_y + 82, "3. 网页端可一键 AI 打标签检索", THEME["muted"], scale=0.64)
+        _safe_text(canvas, rect.x + 16, row_y + 4, "扫码直连 3 步指引", THEME["text"], scale=0.70)
+        for idx, (num, tip) in enumerate((
+            ("01", "手机相机扫左侧二维码免装直连"),
+            ("02", "点「拍入云盘」实时归档镜头帧"),
+            ("03", "网页端支持 AI 标签与 ADB 配对"),
+        )):
+            _safe_text(canvas, rect.x + 16, row_y + 34 + idx * 28, num, LINK_ACCENT, scale=0.66)
+            _safe_text(canvas, rect.x + 42, row_y + 34 + idx * 28, tip, THEME["muted"], scale=0.64)
         return
 
-    src_map = {"cam_snap": ("[实拍]", LINK_ACCENT), "phone_upload": ("[手机]", THEME["ok"]), "adb_backup": ("[ADB]", THEME["warn"])}
+    src_map = {"cam_snap": ("实拍", LINK_ACCENT), "phone_upload": ("手机", THEME["ok"]), "adb_backup": ("ADB", THEME["warn"])}
     for it in recent_items[:4]:
-        tag_txt, tag_col = src_map.get(it.source, ("[文件]", THEME["muted"]))
-        draw_rounded_rect(canvas, rect.x + 10, row_y, rect.w - 20, 30, 6, fill=THEME["surface_alt"])
-        draw_rounded_rect(canvas, rect.x + 10, row_y + 4, 3, 22, 2, fill=tag_col)
-        _safe_text(canvas, rect.x + 18, row_y + 7, tag_txt, tag_col, scale=0.62)
-        _safe_text(canvas, rect.x + 62, row_y + 7, _first_line(it.display_name, 22.0), THEME["text"], scale=0.64)
+        tag_txt, tag_col = src_map.get(it.source, ("文件", THEME["muted"]))
+        draw_rounded_rect(canvas, rect.x + 12, row_y, rect.w - 24, 30, 6, fill=THEME["surface_alt"])
+        canvas.draw_rect(rect.x + 12, row_y + 7, 2, 16, color=make_color(tag_col), thickness=-1)
+        _safe_text(canvas, rect.x + 20, row_y + 7, tag_txt, tag_col, scale=0.62)
+        _safe_text(canvas, rect.x + 56, row_y + 7, _first_line(it.display_name, 22.0), THEME["text"], scale=0.64)
         row_y += 36
 
 
@@ -366,34 +341,9 @@ def render_link_frame(
     eng_col = _tone_color(snap.engine_tone)
     st_txt, st_col = ("云盘在线", THEME["ok"]) if view_mode == "skydrive" else _state_badge(snap.state)
     pills = [
-        {
-            "text": snap.engine_label,
-            "fill": THEME["surface_alt"],
-            "border": eng_col,
-            "fg": eng_col,
-            "dot_rgb": eng_col,
-            "scale": 0.68,
-        },
-        {
-            "text": st_txt,
-            "fill": THEME["surface_alt"],
-            "border": st_col,
-            "fg": st_col,
-            "dot_rgb": st_col,
-            "scale": 0.68,
-        },
+        {"text": snap.engine_label, "dot_rgb": eng_col, "scale": 0.66},
+        {"text": st_txt, "dot_rgb": st_col, "scale": 0.66},
     ]
-    if snap.is_demo and view_mode == "control":
-        pills.append(
-            {
-                "text": "DEMO",
-                "w": 46,
-                "fill": THEME["surface_alt"],
-                "border": THEME["warn"],
-                "fg": THEME["warn"],
-                "scale": 0.62,
-            }
-        )
     draw_top_bar(
         canvas,
         "PineLink",
@@ -409,23 +359,8 @@ def render_link_frame(
         _draw_native_qr_card(canvas, PREVIEW_RECT, qr_matrix, skydrive_url or "http://127.0.0.1:8785")
         _draw_skydrive_panel(canvas, PANEL_RECT, eff_quota, list(recent_items or ()))
     else:
-        # 左侧 300×244 圆角实时取景窗
-        frame_border = (
-            THEME["warn"]
-            if snap.state == LinkState.CONFIRM_REQUIRED
-            else (THEME["danger"] if snap.state == LinkState.ABORTED else THEME["border"])
-        )
-        draw_rounded_rect(
-            canvas,
-            PREVIEW_RECT.x - 1,
-            PREVIEW_RECT.y - 1,
-            PREVIEW_RECT.w + 2,
-            PREVIEW_RECT.h + 2,
-            10,
-            fill=THEME["black"],
-            border=frame_border,
-            border_thickness=2 if snap.state in (LinkState.CONFIRM_REQUIRED, LinkState.ABORTED) else 1,
-        )
+        # 左侧取景窗（回归 border_soft，去亮橙/亮紫全框噪音）
+        draw_panel(canvas, PREVIEW_RECT.x, PREVIEW_RECT.y, PREVIEW_RECT.w, PREVIEW_RECT.h, radius=10, elevated=False)
         if cam_img is not None:
             resized = cam_img.resize(PREVIEW_RECT.w - 4, PREVIEW_RECT.h - 4, fit=image.Fit.FIT_COVER)
             canvas.draw_image(PREVIEW_RECT.x + 2, PREVIEW_RECT.y + 2, resized)
@@ -445,8 +380,8 @@ def render_link_frame(
             PREVIEW_RECT.w,
             PREVIEW_RECT.h,
             color=corner_col,
-            length=18,
-            thickness=2,
+            length=16,
+            thickness=1,
             inset=8,
         )
 
@@ -454,7 +389,7 @@ def render_link_frame(
             sy = PREVIEW_RECT.y + 12 + round(((ts * 0.9) % 1.0) * (PREVIEW_RECT.h - 24))
             canvas.draw_line(PREVIEW_RECT.x + 12, sy, PREVIEW_RECT.x2 - 12, sy, color=make_color(LINK_ACCENT), thickness=2)
 
-        obj_txt = _first_line(f"识别: {snap.detected_object}", 18.0)
+        obj_txt = _first_line(f"识别 · {snap.detected_object}", 18.0)
         draw_pill(
             canvas,
             PREVIEW_RECT.x + 12,
@@ -463,25 +398,15 @@ def render_link_frame(
             22,
             obj_txt,
             fill=THEME["surface"],
-            border=LINK_ACCENT if not snap.needs_confirm else THEME["warn"],
+            border=None,
             fg=THEME["text"],
             dot_rgb=THEME["warn"] if snap.needs_confirm else LINK_ACCENT,
-            scale=0.64,
+            scale=0.62,
+            radius=6,
         )
 
-        # 右侧 314×244 结构化流转卡
-        panel_border = THEME["warn"] if snap.state == LinkState.CONFIRM_REQUIRED else (THEME["danger"] if snap.state == LinkState.ABORTED else THEME["border"])
-        draw_rounded_rect(
-            canvas,
-            PANEL_RECT.x,
-            PANEL_RECT.y,
-            PANEL_RECT.w,
-            PANEL_RECT.h,
-            10,
-            fill=THEME["surface"],
-            border=panel_border,
-            border_thickness=1,
-        )
+        # 右侧结构化流转卡（回归 border_soft + 左侧 3px 品牌竖标）
+        draw_panel(canvas, PANEL_RECT.x, PANEL_RECT.y, PANEL_RECT.w, PANEL_RECT.h, radius=10, accent_bar=LINK_ACCENT)
         _draw_3step_bar(canvas, PANEL_RECT.x + 10, PANEL_RECT.y + 8, PANEL_RECT.w - 20, snap.state)
         canvas.draw_line(
             PANEL_RECT.x + 12,
@@ -533,70 +458,62 @@ def render_link_frame(
         _safe_text(canvas, PANEL_RECT.x + 12, PANEL_RECT.y2 - 22, _first_line(foot_txt, 42.0), THEME["muted"], scale=0.62)
 
     # 单行信息条
-    draw_rounded_rect(
-        canvas,
-        INFO_RECT.x,
-        INFO_RECT.y,
-        INFO_RECT.w,
-        INFO_RECT.h,
-        9,
-        fill=THEME["surface"],
-        border=THEME["border_soft"],
-        border_thickness=1,
-    )
+    draw_panel(canvas, INFO_RECT.x, INFO_RECT.y, INFO_RECT.w, INFO_RECT.h, radius=9, elevated=False)
     if view_mode == "skydrive":
         draw_pill(
             canvas,
-            INFO_RECT.x + 8,
-            INFO_RECT.y + 9,
-            104,
-            26,
+            INFO_RECT.x + 10,
+            INFO_RECT.y + 10,
+            100,
+            24,
             "扫码免安装",
-            fill=THEME["surface_alt"],
-            border=THEME["ok"],
-            fg=THEME["ok"],
-            dot_rgb=THEME["ok"],
-            scale=0.66,
+            fill=soft_surface(LINK_ACCENT, 0.14),
+            border=None,
+            fg=THEME["text"],
+            dot_rgb=LINK_ACCENT,
+            scale=0.64,
+            radius=6,
         )
-        _safe_text(canvas, INFO_RECT.x + 120, INFO_RECT.y + 4, "手机相机扫码直连随身云盘，秒传原图与视频", THEME["text"], scale=0.68)
-        _safe_text(canvas, INFO_RECT.x + 120, INFO_RECT.y + 23, "支持 SHA-256 秒传去重、AI 自动打标签与网页配对无线 ADB", THEME["muted"], scale=0.64)
+        _safe_text(canvas, INFO_RECT.x + 120, INFO_RECT.y + 5, "手机相机扫码直连随身云盘，秒传原图与视频", THEME["text"], scale=0.68)
+        _safe_text(canvas, INFO_RECT.x + 120, INFO_RECT.y + 24, "支持去重秒传、AI 自动打标签与网页配对无线 ADB", THEME["muted"], scale=0.62)
     else:
         mode_lbl = {"auto": "自动双引擎", "adb": "纯无线ADB", "hid": "免驱HID"}.get(snap.engine_mode, snap.engine_mode)
         draw_pill(
             canvas,
-            INFO_RECT.x + 8,
-            INFO_RECT.y + 9,
-            104,
-            26,
+            INFO_RECT.x + 10,
+            INFO_RECT.y + 10,
+            100,
+            24,
             mode_lbl,
-            fill=THEME["surface_alt"],
-            border=LINK_ACCENT,
-            fg=LINK_ACCENT,
+            fill=soft_surface(LINK_ACCENT, 0.14),
+            border=None,
+            fg=THEME["text"],
             dot_rgb=eng_col,
-            scale=0.66,
+            scale=0.64,
+            radius=6,
         )
-        _safe_text(canvas, INFO_RECT.x + 120, INFO_RECT.y + 4, _first_line(snap.summary, 42.0), THEME["text"], scale=0.68)
-        _safe_text(canvas, INFO_RECT.x + 120, INFO_RECT.y + 23, _first_line(snap.status_message, 44.0), THEME["muted"], scale=0.66)
+        _safe_text(canvas, INFO_RECT.x + 120, INFO_RECT.y + 5, _first_line(snap.summary, 42.0), THEME["text"], scale=0.68)
+        _safe_text(canvas, INFO_RECT.x + 120, INFO_RECT.y + 24, _first_line(snap.status_message, 44.0), THEME["muted"], scale=0.62)
 
-    # 中排 5 键
+    # 中排 5 键轻导航（统一电光紫单主色，退出强锁 exit）
     for btn in mid_buttons:
         is_pressed = bool(feedback and feedback.is_pressed(btn.action, ts))
         if btn.action == "quit":
-            draw_button(canvas, btn, variant="danger_outline", accent=THEME["danger"], pressed=is_pressed)
+            draw_button(canvas, btn, variant="exit", accent=LINK_ACCENT, pressed=is_pressed)
         elif btn.action == "toggle_skydrive":
             draw_button(
                 canvas,
                 btn,
                 variant="active" if view_mode == "skydrive" else "secondary",
-                accent=THEME["ok"] if view_mode == "skydrive" else LINK_ACCENT,
+                accent=LINK_ACCENT,
                 pressed=is_pressed,
             )
         elif btn.action == "cycle_engine":
-            draw_button(canvas, btn, variant="active", accent=LINK_ACCENT, pressed=is_pressed)
+            draw_button(canvas, btn, variant="secondary", accent=LINK_ACCENT, pressed=is_pressed)
         else:
             draw_button(canvas, btn, variant="secondary", accent=LINK_ACCENT, pressed=is_pressed)
 
-    # 底排 4 键
+    # 底排 4 键主动作栏（全屏仅 1 个实心主 CTA；急停独占低噪砖红描边）
     if view_mode == "skydrive":
         for btn in bottom_buttons:
             is_pressed = bool(feedback and feedback.is_pressed(btn.action, ts))
@@ -608,8 +525,6 @@ def render_link_frame(
                 draw_button(canvas, btn, variant="secondary", accent=LINK_ACCENT, pressed=is_pressed)
     else:
         confirm_hot = snap.state in (LinkState.REVIEW, LinkState.CONFIRM_REQUIRED)
-        scan_hot = snap.state in (LinkState.IDLE, LinkState.DONE, LinkState.ABORTED, LinkState.ERROR)
-        abort_hot = snap.state in (LinkState.EXECUTING, LinkState.ABORTED)
         for btn in bottom_buttons:
             is_pressed = bool(feedback and feedback.is_pressed(btn.action, ts))
             if btn.action == "confirm":
@@ -618,14 +533,14 @@ def render_link_frame(
                 cta_col = THEME["warn"] if snap.state == LinkState.CONFIRM_REQUIRED else LINK_ACCENT
                 draw_button(canvas, cbtn, variant="primary" if confirm_hot else "secondary", accent=cta_col, pressed=is_pressed)
             elif btn.action == "scan":
-                draw_button(canvas, btn, variant="primary" if scan_hot else "secondary", accent=LINK_ACCENT, pressed=is_pressed)
+                draw_button(canvas, btn, variant="primary" if not confirm_hot else "secondary", accent=LINK_ACCENT, pressed=is_pressed)
             elif btn.action == "abort":
-                draw_button(canvas, btn, variant="primary" if abort_hot else "danger_outline", accent=THEME["danger"], pressed=is_pressed)
+                draw_button(canvas, btn, variant="danger_outline", accent=THEME["danger"], pressed=is_pressed)
             else:
                 draw_button(canvas, btn, variant="secondary", accent=LINK_ACCENT, pressed=is_pressed)
 
     if toast is not None:
-        draw_toast(canvas, toast, now=ts, y=260)
+        draw_toast(canvas, toast, now=ts, y=50)
 
 
 class PineLinkApp:

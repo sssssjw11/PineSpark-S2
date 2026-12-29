@@ -31,9 +31,14 @@ from urllib.parse import unquote
 try:
     from pinecore.config import MAP_MODELS
     from pinecore.map_client import MapClient
+    from pinecore.web_theme import MATRIX_NAV_JS, build_base_css, build_footer_html, build_header_html
 except ImportError:  # pragma: no cover
     MAP_MODELS = {"vision_pro": "MiniCPM-V-4.7-35B-A3B", "vision_fast": "MiniCPM-V-4.7-1B"}
     MapClient = None  # type: ignore
+    MATRIX_NAV_JS = ""
+    build_base_css = None  # type: ignore
+    build_footer_html = None  # type: ignore
+    build_header_html = None  # type: ignore
 
 DEFAULT_SLATE_PORT = 8783
 CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
@@ -506,30 +511,68 @@ def _render_slate_html(manager: MomentSlateManager) -> str:
     ng_cnt = sum(1 for e in entries if e.verdict == "NG")
     pass_rate = f"{(ok_cnt / total_cnt * 100.0):.0f}%" if total_cnt else "--"
 
+    lens_extra_css = (
+        ".kpi.ok .val{color:var(--ok)}.kpi.ng .val{color:var(--danger)}.kpi.amber .val{color:var(--accent)}"
+        ".toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}"
+        ".group{display:flex;flex-wrap:wrap;align-items:center;gap:8px}"
+        ".seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:3px;border-radius:var(--r-control);background:var(--bg-inset);border:1px solid var(--hairline)}"
+        ".toggle-label{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-secondary);cursor:pointer;padding:4px 8px}"
+        ".toggle-label input{accent-color:var(--accent)}"
+        ".table-wrap{overflow:auto;padding:0}"
+        "table{width:100%;border-collapse:collapse;font-size:13px;min-width:820px}"
+        "th,td{padding:11px 12px;border-bottom:1px solid var(--hairline);text-align:left;vertical-align:middle}"
+        "th{position:sticky;top:0;background:var(--bg-elevated);color:var(--ink-secondary);font-weight:600;font-size:12px;white-space:nowrap}"
+        "tbody tr:hover{background:var(--accent-soft)}"
+        "tbody tr:last-child td{border-bottom:none}"
+        ".nowrap{white-space:nowrap}.muted{color:var(--ink-muted)}"
+        "code{font-family:var(--font-mono);font-variant-numeric:tabular-nums;background:var(--bg-inset);padding:2px 7px;border-radius:6px;border:1px solid var(--hairline);font-size:12px}"
+        ".empty-row td{text-align:center;color:var(--ink-secondary);padding:34px 12px}"
+        ".modal{position:fixed;inset:0;background:var(--bg-overlay);display:none;align-items:center;justify-content:center;padding:20px;z-index:70}"
+        ".modal.open{display:flex}"
+        ".modal-card{background:var(--bg-surface);border:1px solid var(--hairline-hi);border-radius:var(--r-panel);max-width:92vw;max-height:90vh;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--specular-top),var(--shadow-panel)}"
+        ".modal-card img{max-width:86vw;max-height:74vh;border-radius:var(--r-inner);display:block}"
+        ".modal-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;color:var(--ink-secondary)}"
+        ".ps-toast.show{display:block}"
+        "@media(max-width:768px){.ps-wrap--wide{padding:0}}"
+    )
+    base_css = build_base_css("pinelens", lens_extra_css) if build_base_css else ""
+    header_html = (
+        build_header_html(
+            "pinelens",
+            "PineLens Pro · 影视场记工作台",
+            subtitle="零外网依赖 · Excel 直开 CSV 与 DaVinci Resolve CMX 3600 EDL",
+            badge_id="sync-status",
+            badge_text=f"已同步 · {total_cnt} 条",
+        )
+        if build_header_html
+        else "<h1>PineLens Pro · 影视场记工作台</h1>"
+    )
+    footer_html = build_footer_html("pinelens") if build_footer_html else ""
+
     rows_html = []
     for e in reversed(entries):
-        v_cls = "ok" if e.verdict == "OK" else ("ng" if e.verdict == "NG" else "pending")
+        v_cls = "ps-pill--ok" if e.verdict == "OK" else ("ps-pill--danger" if e.verdict == "NG" else "ps-pill--warn")
         safe_tc = html.escape(e.timecode, quote=True)
         safe_verdict = html.escape(e.verdict, quote=True)
         if e.image_filename:
             safe_img = html.escape(e.image_filename, quote=True)
             img_cell = (
-                f'<button type="button" class="thumb-btn" data-src="/files/{safe_img}" '
+                f'<button type="button" class="ps-btn ps-btn--sm thumb-btn" data-src="/files/{safe_img}" '
                 f'data-cap="{html.escape(e.scene)}-{html.escape(e.shot)}-T{e.take:02d} ({safe_tc})">预览</button>'
             )
         else:
             img_cell = '<span class="muted">-</span>'
         rows_html.append(
             f'<tr data-verdict="{safe_verdict}">'
-            f"<td>#{e.clip_id}</td>"
+            f'<td class="ps-mono">#{e.clip_id}</td>'
             f'<td class="nowrap"><strong>{html.escape(e.scene)}-{html.escape(e.shot)}-T{e.take:02d}</strong></td>'
             f'<td class="nowrap"><code>{safe_tc}</code> '
-            f'<button type="button" class="copy-btn" data-tc="{safe_tc}" title="复制时间码">复制</button></td>'
+            f'<button type="button" class="ps-btn ps-btn--sm ps-btn--ghost copy-btn" data-tc="{safe_tc}" title="复制时间码">复制</button></td>'
             f"<td>{html.escape(e.trigger_source)}</td>"
-            f'<td class="nowrap">{e.roll_deg:+.1f}° / {e.pitch_deg:+.1f}°</td>'
-            f"<td>{'-' if e.headroom_pct is None else f'{e.headroom_pct:.1f}%'}</td>"
+            f'<td class="nowrap ps-mono">{e.roll_deg:+.1f}° / {e.pitch_deg:+.1f}°</td>'
+            f'<td class="ps-mono">{"-" if e.headroom_pct is None else f"{e.headroom_pct:.1f}%"}</td>'
             f"<td>{html.escape(e.cut_joints or '无')}</td>"
-            f'<td><span class="badge {v_cls}">{safe_verdict}</span></td>'
+            f'<td><span class="ps-pill {v_cls}">{safe_verdict}</span></td>'
             f"<td>{html.escape(e.advice)}</td>"
             f"<td>{img_cell}</td>"
             "</tr>"
@@ -542,89 +585,37 @@ def _render_slate_html(manager: MomentSlateManager) -> str:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PineLens Pro · 影视场记工作台</title>
-<style>
-:root{{--bg:#0a0d12;--surface:#121821;--surface2:#1a222f;--border:#2e3c50;--text:#f0f5fc;--muted:#889ab2;--amber:#f59e0b;--ok:#22c55e;--danger:#ef4444}}
-*{{box-sizing:border-box}}
-body{{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);margin:0;padding:24px;line-height:1.45}}
-.wrap{{max-width:1280px;margin:0 auto}}
-.hero{{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:20px;border-left:4px solid var(--amber);padding-left:14px}}
-h1{{margin:0;font-size:24px;letter-spacing:.3px}}
-.sub{{margin:4px 0 0;color:var(--muted);font-size:13px}}
-.kpis{{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}}
-.kpi{{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px}}
-.kpi .lbl{{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}}
-.kpi .val{{font-size:28px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}}
-.kpi.ok .val{{color:var(--ok)}}.kpi.ng .val{{color:var(--danger)}}.kpi.amber .val{{color:var(--amber)}}
-.toolbar{{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:16px}}
-.group{{display:flex;flex-wrap:wrap;align-items:center;gap:8px}}
-.btn,a.btn{{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text);text-decoration:none;font-size:13px;cursor:pointer;transition:border-color .15s,background .15s}}
-.btn:hover,a.btn:hover{{border-color:var(--amber)}}
-.btn.primary,a.btn.primary{{background:var(--amber);border-color:var(--amber);color:#0a0d12;font-weight:600}}
-.btn.active{{border-color:var(--amber);background:rgba(245,158,11,.16);color:#fcd34d}}
-.toggle-label{{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer;padding:4px 8px}}
-.table-wrap{{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:auto}}
-table{{width:100%;border-collapse:collapse;font-size:13px;min-width:780px}}
-th,td{{padding:10px 12px;border-bottom:1px solid rgba(46,60,80,.65);text-align:left;vertical-align:middle}}
-th{{position:sticky;top:0;background:var(--surface2);color:var(--muted);font-weight:600;font-size:12px;white-space:nowrap}}
-tbody tr:hover{{background:rgba(245,158,11,.05)}}
-tbody tr:last-child td{{border-bottom:none}}
-.nowrap{{white-space:nowrap}}
-.muted{{color:var(--muted)}}
-code{{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--bg);padding:2px 6px;border-radius:5px;border:1px solid var(--border);font-size:12px}}
-.badge{{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid currentColor}}
-.badge.ok{{color:var(--ok);background:rgba(34,197,94,.12)}}
-.badge.ng{{color:var(--danger);background:rgba(239,68,68,.12)}}
-.badge.pending{{color:var(--amber);background:rgba(245,158,11,.12)}}
-.copy-btn,.thumb-btn{{padding:3px 8px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:11px;cursor:pointer}}
-.copy-btn:hover,.thumb-btn:hover{{border-color:var(--amber);color:#fcd34d}}
-.empty-row td{{text-align:center;color:var(--muted);padding:34px 12px}}
-.modal{{position:fixed;inset:0;background:rgba(5,7,10,.86);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}}
-.modal.open{{display:flex}}
-.modal-card{{background:var(--surface);border:1px solid var(--border);border-radius:14px;max-width:92vw;max-height:90vh;padding:12px;display:flex;flex-direction:column;gap:10px}}
-.modal-card img{{max-width:86vw;max-height:74vh;border-radius:8px;display:block}}
-.modal-bar{{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;color:var(--muted)}}
-.toast{{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--surface2);border:1px solid var(--amber);color:var(--text);padding:8px 16px;border-radius:999px;font-size:13px;display:none;z-index:60}}
-.toast.show{{display:block}}
-@media(max-width:768px){{
-  body{{padding:12px}}
-  .kpis{{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  .kpi .val{{font-size:22px}}
-}}
-</style>
+<style>{base_css}</style>
 </head>
 <body>
-<div class="wrap">
-  <header class="hero">
-    <div>
-      <h1>PineLens Pro · 影视场记工作台</h1>
-      <p class="sub">零外网依赖 · 零 USB 端点冲突 · Excel 直开 CSV 与 DaVinci Resolve CMX 3600 EDL</p>
-    </div>
-    <div class="sub" id="sync-status">已同步 · {total_cnt} 条记录</div>
-  </header>
+<div class="ps-wrap ps-wrap--wide">
+  {header_html}
 
-  <section class="kpis" aria-label="场记统计指标">
-    <div class="kpi"><div class="lbl">总镜头数</div><div class="val" id="kpi-total">{total_cnt}</div></div>
-    <div class="kpi ok"><div class="lbl">OK 镜头</div><div class="val" id="kpi-ok">{ok_cnt}</div></div>
-    <div class="kpi ng"><div class="lbl">NG 镜头</div><div class="val" id="kpi-ng">{ng_cnt}</div></div>
-    <div class="kpi amber"><div class="lbl">达标率</div><div class="val" id="kpi-rate">{pass_rate}</div></div>
+  <section class="ps-kpi-grid" aria-label="场记统计指标">
+    <div class="ps-kpi kpi"><div class="ps-kpi-label">总镜头数</div><div class="ps-kpi-val val" id="kpi-total">{total_cnt}</div></div>
+    <div class="ps-kpi kpi ok"><div class="ps-kpi-label">OK 镜头</div><div class="ps-kpi-val val" id="kpi-ok">{ok_cnt}</div></div>
+    <div class="ps-kpi kpi ng"><div class="ps-kpi-label">NG 镜头</div><div class="ps-kpi-val val" id="kpi-ng">{ng_cnt}</div></div>
+    <div class="ps-kpi kpi amber"><div class="ps-kpi-label">达标率</div><div class="ps-kpi-val val" id="kpi-rate">{pass_rate}</div></div>
   </section>
 
-  <div class="toolbar">
+  <section class="ps-panel toolbar" aria-label="导出与筛选">
     <div class="group">
-      <a class="btn primary" href="/files/pinelens_slate.csv">下载 CSV 场记卡</a>
-      <a class="btn" href="/files/pinelens_slate.edl">下载 CMX 3600 EDL</a>
-      <a class="btn" href="/api/slate">JSON 接口</a>
+      <a class="ps-btn ps-btn--primary" href="/files/pinelens_slate.csv">下载 CSV 场记卡</a>
+      <a class="ps-btn" href="/files/pinelens_slate.edl">下载 CMX 3600 EDL</a>
+      <a class="ps-btn ps-btn--ghost" href="/api/slate">JSON 接口</a>
     </div>
     <div class="group">
-      <button type="button" class="btn filter-btn active" data-filter="ALL">全部</button>
-      <button type="button" class="btn filter-btn" data-filter="OK">OK</button>
-      <button type="button" class="btn filter-btn" data-filter="NG">NG</button>
-      <button type="button" class="btn filter-btn" data-filter="PENDING">待审</button>
-      <label class="toggle-label"><input type="checkbox" id="auto-poll"> 3秒自动轮询</label>
+      <div class="seg" role="group" aria-label="判定筛选">
+        <button type="button" class="ps-btn ps-btn--sm ps-btn--active filter-btn" data-filter="ALL">全部</button>
+        <button type="button" class="ps-btn ps-btn--sm ps-btn--ghost filter-btn" data-filter="OK">OK</button>
+        <button type="button" class="ps-btn ps-btn--sm ps-btn--ghost filter-btn" data-filter="NG">NG</button>
+        <button type="button" class="ps-btn ps-btn--sm ps-btn--ghost filter-btn" data-filter="PENDING">待审</button>
+      </div>
+      <label class="toggle-label"><input type="checkbox" id="auto-poll"> 3 秒自动轮询</label>
     </div>
-  </div>
+  </section>
 
-  <div class="table-wrap">
+  <section class="ps-panel table-wrap">
     <table>
       <thead>
         <tr>
@@ -634,7 +625,8 @@ code{{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:var(
       </thead>
       <tbody id="slate-body">{table_body}</tbody>
     </table>
-  </div>
+  </section>
+  {footer_html}
 </div>
 
 <div class="modal" id="lightbox" role="dialog" aria-modal="true" aria-label="截帧放大预览">
@@ -642,13 +634,14 @@ code{{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:var(
     <img id="lightbox-img" alt="场记截帧预览">
     <div class="modal-bar">
       <span id="lightbox-cap"></span>
-      <button type="button" class="btn" id="lightbox-close">关闭</button>
+      <button type="button" class="ps-btn ps-btn--sm" id="lightbox-close">关闭</button>
     </div>
   </div>
 </div>
-<div class="toast" id="toast"></div>
+<div class="ps-toast" id="toast" role="status" aria-live="polite"></div>
 
 <script defer>
+{MATRIX_NAV_JS}
 (function(){{
   var curFilter = 'ALL';
   var pollTimer = null;
@@ -684,7 +677,7 @@ code{{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:var(
     document.getElementById('kpi-ok').textContent = String(ok);
     document.getElementById('kpi-ng').textContent = String(ng);
     document.getElementById('kpi-rate').textContent = total ? Math.round(ok * 100 / total) + '%' : '--';
-    statusEl.textContent = '已同步 · ' + total + ' 条记录';
+    statusEl.textContent = '已同步 · ' + total + ' 条';
   }}
 
   function mkCell(text, cls){{
@@ -711,7 +704,7 @@ code{{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:var(
       var tr = document.createElement('tr');
       var verdict = String(e.verdict || 'PENDING');
       tr.setAttribute('data-verdict', verdict);
-      tr.appendChild(mkCell('#' + e.clip_id, ''));
+      tr.appendChild(mkCell('#' + e.clip_id, 'ps-mono'));
       var ss = document.createElement('td');
       ss.className = 'nowrap';
       var st = document.createElement('strong');
@@ -728,7 +721,7 @@ code{{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:var(
       codeEl.textContent = tcVal;
       var cpBtn = document.createElement('button');
       cpBtn.type = 'button';
-      cpBtn.className = 'copy-btn';
+      cpBtn.className = 'ps-btn ps-btn--sm ps-btn--ghost copy-btn';
       cpBtn.setAttribute('data-tc', tcVal);
       cpBtn.textContent = '复制';
       tcTd.appendChild(codeEl);
@@ -739,13 +732,13 @@ code{{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:var(
       tr.appendChild(mkCell(String(e.trigger_source || ''), ''));
       var roll = Number(e.roll_deg || 0).toFixed(1);
       var pitch = Number(e.pitch_deg || 0).toFixed(1);
-      tr.appendChild(mkCell((Number(e.roll_deg || 0) >= 0 ? '+' : '') + roll + '° / ' + (Number(e.pitch_deg || 0) >= 0 ? '+' : '') + pitch + '°', 'nowrap'));
-      tr.appendChild(mkCell(e.headroom_pct == null ? '-' : Number(e.headroom_pct).toFixed(1) + '%', ''));
+      tr.appendChild(mkCell((Number(e.roll_deg || 0) >= 0 ? '+' : '') + roll + '° / ' + (Number(e.pitch_deg || 0) >= 0 ? '+' : '') + pitch + '°', 'nowrap ps-mono'));
+      tr.appendChild(mkCell(e.headroom_pct == null ? '-' : Number(e.headroom_pct).toFixed(1) + '%', 'ps-mono'));
       tr.appendChild(mkCell(String(e.cut_joints || '无'), ''));
 
       var vTd = document.createElement('td');
       var badge = document.createElement('span');
-      badge.className = 'badge ' + (verdict === 'OK' ? 'ok' : (verdict === 'NG' ? 'ng' : 'pending'));
+      badge.className = 'ps-pill ' + (verdict === 'OK' ? 'ps-pill--ok' : (verdict === 'NG' ? 'ps-pill--danger' : 'ps-pill--warn'));
       badge.textContent = verdict;
       vTd.appendChild(badge);
       tr.appendChild(vTd);
@@ -756,7 +749,7 @@ code{{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:var(
       if (e.image_filename){{
         var tb = document.createElement('button');
         tb.type = 'button';
-        tb.className = 'thumb-btn';
+        tb.className = 'ps-btn ps-btn--sm thumb-btn';
         tb.setAttribute('data-src', '/files/' + encodeURIComponent(String(e.image_filename)));
         tb.setAttribute('data-cap', label + ' (' + tcVal + ')');
         tb.textContent = '预览';
@@ -782,8 +775,8 @@ code{{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:var(
   document.querySelectorAll('.filter-btn').forEach(function(btn){{
     btn.addEventListener('click', function(){{
       curFilter = btn.getAttribute('data-filter') || 'ALL';
-      document.querySelectorAll('.filter-btn').forEach(function(b){{ b.classList.remove('active'); }});
-      btn.classList.add('active');
+      document.querySelectorAll('.filter-btn').forEach(function(b){{ b.className = 'ps-btn ps-btn--sm ps-btn--ghost filter-btn'; }});
+      btn.className = 'ps-btn ps-btn--sm ps-btn--active filter-btn';
       applyFilter();
     }});
   }});

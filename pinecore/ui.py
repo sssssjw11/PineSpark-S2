@@ -23,39 +23,51 @@ SCREEN_HEIGHT = 480
 
 RgbColor = Tuple[int, int, int]
 
-# 深石墨硬件级高对比度调色板（RGB tuple）
+# 深曜石精密仪器高对比度调色板（对齐 DESIGN.md，零纯黑/纯白生硬对撞）
 THEME: Dict[str, RgbColor] = {
-    "bg": (10, 13, 18),
-    "surface": (18, 24, 33),
-    "surface_alt": (26, 34, 47),
-    "surface_hi": (36, 48, 66),
-    "border": (46, 60, 80),
-    "border_soft": (34, 45, 61),
-    "text": (240, 245, 252),
-    "muted": (136, 154, 178),
-    "accent": (56, 189, 248),     # 默认冰青主强调
-    "ok": (34, 197, 94),          # 翡翠安全绿
-    "warn": (245, 158, 11),       # 徕卡琥珀
-    "danger": (239, 68, 68),      # 警示珊瑚红
-    "black": (0, 0, 0),
-    "white": (255, 255, 255),
+    "bg": (11, 12, 15),
+    "surface": (19, 21, 26),
+    "surface_alt": (27, 30, 37),
+    "surface_hi": (37, 41, 50),
+    "inset": (13, 16, 22),
+    "border": (46, 51, 62),
+    "border_soft": (33, 37, 46),
+    "text": (236, 240, 245),
+    "muted": (134, 143, 158),
+    "accent": (64, 178, 232),     # 默认冰青主强调
+    "ok": (46, 196, 124),         # 沉稳翡翠安全绿
+    "warn": (235, 160, 28),       # 徕卡琥珀
+    "danger": (224, 82, 82),      # 低噪砖红（专供急停/告警）
+    "qr_paper": (232, 236, 242),  # 二维码柔象牙纸白（防眩光且秒解）
+    "black": (11, 12, 15),
+    "white": (244, 247, 251),
 }
 
-# 五大应用专属视觉标识色
+# 10 款应用专属身份色（收敛去荧光 10%~15%，保持清晰色相辨识）
 APP_ACCENTS: Dict[str, RgbColor] = {
-    "pinedeck": (56, 189, 248),    # 冰青蓝
-    "pinesight": (34, 211, 238),   # 雷达青碧
-    "pinelens": (245, 158, 11),    # 徕卡琥珀金
-    "pinesketch": (52, 211, 153),  # 荧光薄荷绿
-    "pinelink": (167, 139, 250),   # 电光紫罗兰
-    "pinedive": (251, 146, 60),    # 跳伞霓虹橙
-    "pinehome": (0, 196, 167),     # 米家青绿
-    "pinemood": (244, 114, 182),   # 情绪玫瑰粉
-    "pinelockon": (234, 179, 8),   # 激光哨兵黄
-    "pinebubble": (232, 121, 249), # 潮玩泡泡霓虹紫粉
+    "pinedeck": (64, 178, 232),    # 冰青蓝
+    "pinesight": (38, 192, 216),   # 雷达青碧
+    "pinelens": (235, 160, 28),    # 徕卡琥珀金
+    "pinesketch": (56, 196, 144),  # 沉稳薄荷绿
+    "pinelink": (148, 128, 236),   # 冷调电光紫
+    "pinedive": (238, 142, 64),    # 仪器跳伞橙
+    "pinehome": (20, 184, 158),    # 精密米家青
+    "pinemood": (226, 112, 162),   # 柔雾玫瑰粉
+    "pinelockon": (226, 174, 36),  # 激光哨兵黄
+    "pinebubble": (198, 118, 232), # 阳极洋红紫
 }
 
-BUTTON_VARIANTS = ("primary", "secondary", "ghost", "danger_outline", "active")
+BUTTON_VARIANTS = ("primary", "secondary", "ghost", "danger_outline", "active", "exit")
+
+
+def soft_surface(rgb: RgbColor, ratio: float = 0.14) -> RgbColor:
+    """将强调色与一级深曜石面板柔和混合，生成低眩光语义微底色。"""
+    return _blend_rgb(THEME["surface"], rgb, ratio)
+
+
+def soft_border(rgb: RgbColor, ratio: float = 0.36) -> RgbColor:
+    """将强调色与发丝暗边柔和混合，避免原色直接描全屏大框。"""
+    return _blend_rgb(THEME["border_soft"], rgb, ratio)
 
 
 @dataclass(frozen=True)
@@ -415,8 +427,8 @@ def _stroke_rounded_outline(img, x: int, y: int, w: int, h: int, r: int, color_o
     img.draw_line(x + rr, y2, x2 - rr, y2, color=color_obj, thickness=bt)
     img.draw_line(x, y + rr, x, y2 - rr, color=color_obj, thickness=bt)
     img.draw_line(x2, y + rr, x2, y2 - rr, color=color_obj, thickness=bt)
-    # 4 段 90° 小圆角折线（3 段拟合视觉圆滑且不越界、不依赖 draw_arc）
-    segs = 3
+    # 4 段 90° 自适应光滑圆角折线（按半径 4~8 段拟合，消除大卡片折角）
+    segs = max(4, min(8, rr // 2))
     for corner_x, corner_y, a0 in (
         (x + rr, y + rr, math.pi),           # 左上
         (x2 - rr, y + rr, -math.pi * 0.5),   # 右上
@@ -465,6 +477,61 @@ def draw_rounded_rect(
         _stroke_rounded_outline(img, ix, iy, iw, ih, rr, make_color(border), bt)
 
 
+def draw_panel(
+    img,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    *,
+    radius: int = 10,
+    accent_bar: Optional[RgbColor] = None,
+    elevated: bool = False,
+    border: Optional[RgbColor] = None,
+) -> None:
+    """绘制精密暗黑仪器面板：表面亮度差 + 发丝暗边 + 单光源顶部 1px 微光棱（PC 安全 no-op）。"""
+    if img is None or not HAS_MAIX:
+        return
+    ix, iy, iw, ih = int(x), int(y), int(w), int(h)
+    if iw <= 2 or ih <= 2:
+        return
+    bg = THEME["surface_alt"] if elevated else THEME["surface"]
+    brd = THEME["border_soft"] if border is None else border
+    rr = max(0, min(int(radius), iw // 2, ih // 2))
+    draw_rounded_rect(img, ix, iy, iw, ih, rr, fill=bg, border=brd, border_thickness=1)
+    # 单光源顶部微弱镜面高光棱
+    if iw > rr * 2 + 10:
+        spec_col = _blend_rgb(bg, THEME["white"], 0.08)
+        img.draw_line(ix + rr, iy + 1, ix + iw - rr - 1, iy + 1, color=make_color(spec_col), thickness=1)
+    # 可选左侧 3px 垂直身份/状态微条
+    if accent_bar is not None and ih > 24:
+        bar_h = min(ih - 18, max(16, ih // 2))
+        bar_y = iy + (ih - bar_h) // 2
+        img.draw_rect(ix + 1, bar_y, 3, bar_h, color=make_color(accent_bar), thickness=-1)
+
+
+def draw_qr_plate(
+    img,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    *,
+    radius: int = 10,
+    pad: int = 12,
+    border: Optional[RgbColor] = None,
+) -> Rect:
+    """绘制低眩光二维码柔象牙纸白托盘（外暗框 + 内柔白纸面），返回可用静区内框。"""
+    ix, iy, iw, ih = int(x), int(y), int(w), int(h)
+    inner = Rect(ix + pad, iy + pad, max(1, iw - pad * 2), max(1, ih - pad * 2))
+    if img is None or not HAS_MAIX:
+        return inner
+    brd = THEME["border"] if border is None else border
+    draw_rounded_rect(img, ix, iy, iw, ih, radius, fill=THEME["surface_alt"], border=brd, border_thickness=1)
+    draw_rounded_rect(img, inner.x, inner.y, inner.w, inner.h, max(4, radius - 4), fill=THEME["qr_paper"])
+    return inner
+
+
 def draw_pill(
     img,
     x: int,
@@ -481,7 +548,7 @@ def draw_pill(
     border_thickness: int = 1,
     radius: Optional[int] = None,
 ) -> None:
-    """绘制原生圆角胶囊徽标（可选左侧状态光点；PC 环境安全 no-op）。"""
+    """绘制精密状态胶囊徽标（用 2×10px 垂直微条取代 r=3 锯齿毛刺圆点，默认去亮外框）。"""
     if img is None or not HAS_MAIX:
         return
     ix, iy, iw, ih = int(x), int(y), int(w), int(h)
@@ -489,22 +556,22 @@ def draw_pill(
         return
     bg = THEME["surface_alt"] if fill is None else fill
     fg_rgb = _contrast_text(bg) if fg is None else fg
-    rr = (ih // 2) if radius is None else int(radius)
-    draw_rounded_rect(img, ix, iy, iw, ih, rr, fill=bg, border=border, border_thickness=border_thickness)
+    rr = max(4, min(6, ih // 3)) if radius is None else int(radius)
+    eff_border = None if border is None else _blend_rgb(bg, border, 0.45)
+    draw_rounded_rect(img, ix, iy, iw, ih, rr, fill=bg, border=eff_border, border_thickness=border_thickness)
 
     clean = str(text or "")
     tw, th = _measure_text(clean, scale)
-    dot_space = 0
-    dot_r = max(3, min(4, ih // 6))
-    if dot_rgb is not None:
-        dot_space = dot_r * 2 + 6
+    dot_space = 8 if dot_rgb is not None else 0
     content_w = tw + dot_space
     start_x = ix + max(6, (iw - content_w) // 2)
-    cy = iy + ih // 2
     if dot_rgb is not None:
-        img.draw_circle(start_x + dot_r, cy, dot_r, color=make_color(dot_rgb), thickness=-1)
+        bar_h = max(8, min(12, ih - 10))
+        bar_y = iy + (ih - bar_h) // 2
+        img.draw_rect(start_x, bar_y, 2, bar_h, color=make_color(dot_rgb), thickness=-1)
         start_x += dot_space
-    text_y = iy + max(1, (ih - th) // 2)
+    # CJK 字体下沉空间补偿 +1px 视觉居中
+    text_y = iy + max(1, (ih - th) // 2) + 1
     _draw_text(img, start_x, text_y, clean, fg_rgb, scale=scale)
 
 
@@ -577,10 +644,12 @@ def draw_progress_bar(
     pad = 1 if border_rgb is not None else 0
     inner_w = max(0, iw - 2 * pad)
     inner_h = max(0, ih - 2 * pad)
-    fw = max(min(inner_w, inner_h), round(inner_w * ratio))
+    # 极小值 (<8%) 不再强制鼓成胖糖豆，按真实比例最小 3px 细标呈现
+    fw = max(3, round(inner_w * ratio))
     fw = min(inner_w, fw)
     if fw > 0 and inner_h > 0:
-        draw_rounded_rect(img, ix + pad, iy + pad, fw, inner_h, min(rr, inner_h // 2), fill=fill)
+        fill_r = 0 if fw < inner_h else min(rr, inner_h // 2)
+        draw_rounded_rect(img, ix + pad, iy + pad, fw, inner_h, fill_r, fill=fill)
 
 
 def draw_top_bar(
@@ -593,89 +662,76 @@ def draw_top_bar(
     fps: Optional[float] = None,
     telemetry: Optional[Tuple[str, RgbColor]] = None,
     height: int = 44,
+    max_pills: int = 2,
 ) -> None:
-    """绘制统一深石墨硬件顶栏（左侧彩色竖标 + 标题 + 胶囊序列 + 遥测/[Fn]/FPS；PC 安全 no-op）。
-
-    `pills` 中每一项为 dict：`text`, `w`(可选), `fill`, `border`, `fg`, `dot_rgb`, `scale`。
-    """
+    """绘制净空精密暗黑顶栏：3px 竖标 + 标题 + <=2 枚无框柔实底微标 + 无框等宽遥测读数。"""
     if img is None or not HAS_MAIX:
         return
     bar_h = max(32, int(height))
     acc = THEME["accent"] if accent is None else accent
     img.draw_rect(0, 0, SCREEN_WIDTH, bar_h, color=make_color(THEME["surface"]), thickness=-1)
     img.draw_line(0, bar_h - 1, SCREEN_WIDTH, bar_h - 1, color=make_color(THEME["border_soft"]), thickness=1)
-    # 左侧品牌竖标
-    draw_rounded_rect(img, 10, 10, 4, bar_h - 20, 2, fill=acc)
-    title_scale = 0.88
+    # 左侧品牌 3px 垂直刻线
+    img.draw_rect(10, 11, 3, bar_h - 22, color=make_color(acc), thickness=-1)
+    title_scale = 0.86
     tw, th = _measure_text(title, title_scale)
-    _draw_text(img, 20, (bar_h - th) // 2, title, THEME["text"], scale=title_scale)
+    _draw_text(img, 20, (bar_h - th) // 2 + 1, title, THEME["text"], scale=title_scale)
 
-    # 右侧固定信息区（FPS、可选遥测温度徽标 与 [Fn] 提示）
-    right_cursor = SCREEN_WIDTH - 10
-    if fps is not None:
-        fps_txt = f"{float(fps):4.1f}fps"
-        fw, fh = _measure_text(fps_txt, 0.72)
-        right_cursor -= fw + 4
-        _draw_text(img, right_cursor + 2, (bar_h - fh) // 2 + 1, fps_txt, THEME["muted"], scale=0.72)
-        right_cursor -= 8
+    # 右侧合并为无框静谧等宽遥测行：[Fn] · 33°C · 12.0fps
+    right_cursor = SCREEN_WIDTH - 12
+    segments: List[Tuple[str, RgbColor]] = []
+    if fn_hint:
+        segments.append((str(fn_hint), THEME["muted"]))
     if telemetry is not None:
         t_txt, t_rgb = str(telemetry[0] or ""), telemetry[1]
         if t_txt:
-            ttw, _tth = _measure_text(t_txt, 0.62)
-            tpw = max(40, min(68, ttw + 14))
-            if right_cursor - tpw > 24 + tw:
-                right_cursor -= tpw
-                draw_pill(
-                    img,
-                    right_cursor,
-                    (bar_h - 22) // 2,
-                    tpw,
-                    22,
-                    t_txt,
-                    fill=THEME["bg"],
-                    border=t_rgb,
-                    fg=t_rgb,
-                    scale=0.60,
-                )
-                right_cursor -= 6
-    if fn_hint:
-        hw, _hh = _measure_text(fn_hint, 0.68)
-        pw = max(56, min(108, hw + 14))
-        if right_cursor - pw > 24 + tw:
-            right_cursor -= pw
-            draw_pill(
-                img,
-                right_cursor,
-                (bar_h - 24) // 2,
-                pw,
-                24,
-                fn_hint,
-                fill=THEME["bg"],
-                border=THEME["border_soft"],
-                fg=THEME["muted"],
-                scale=0.66,
-            )
-            right_cursor -= 6
+            # 常温（绿色或偏青）收敛为 muted 保持静谧，仅黄/红预警温度显色
+            is_hot = t_rgb[0] >= 210
+            segments.append((t_txt, t_rgb if is_hot else THEME["muted"]))
+    if fps is not None:
+        segments.append((f"{float(fps):4.1f}fps", THEME["muted"]))
 
-    # 中间动态胶囊列表（紧接标题后，绝不覆盖右侧信息）
-    cursor_x = 28 + tw
-    pill_h = min(26, bar_h - 14)
+    tel_scale = 0.66
+    for idx in range(len(segments) - 1, -1, -1):
+        seg_txt, seg_col = segments[idx]
+        sw, sh = _measure_text(seg_txt, tel_scale)
+        if right_cursor - sw < 32 + tw:
+            break
+        right_cursor -= sw
+        _draw_text(img, right_cursor, (bar_h - sh) // 2 + 1, seg_txt, seg_col, scale=tel_scale)
+        if idx > 0:
+            sep = " · "
+            dw, dh = _measure_text(sep, tel_scale)
+            if right_cursor - dw > 32 + tw:
+                right_cursor -= dw
+                _draw_text(img, right_cursor, (bar_h - dh) // 2 + 1, sep, THEME["border"], scale=tel_scale)
+    right_cursor -= 10
+
+    # 中间动态状态微标（无刺眼全周框，柔实底，硬上限 max_pills 防顶栏拥堵）
+    cursor_x = 30 + tw
+    pill_h = min(22, bar_h - 18)
     pill_y = (bar_h - pill_h) // 2
+    shown = 0
     for spec in pills or ():
+        if shown >= max(1, int(max_pills)):
+            break
         txt = str(spec.get("text") or "")
         if not txt:
             continue
-        p_scale = float(spec.get("scale", 0.74))
+        p_scale = float(spec.get("scale", 0.68))
         p_dot = spec.get("dot_rgb")
         est_w, _ = _measure_text(txt, p_scale)
-        auto_w = est_w + (18 if p_dot is not None else 12) + 8
-        pw = int(spec.get("w") or auto_w)
-        pw = max(42, pw)
+        auto_w = est_w + (10 if p_dot is not None else 0) + 14
+        pw = max(40, int(spec.get("w") or auto_w))
         if cursor_x + pw > right_cursor:
             remaining = right_cursor - cursor_x
-            if remaining < 46:
+            if remaining < 44:
                 break
             pw = remaining
+        raw_fill = spec.get("fill")
+        eff_fill = raw_fill if raw_fill is not None else (soft_surface(p_dot, 0.14) if isinstance(p_dot, tuple) else THEME["surface_alt"])  # type: ignore[arg-type]
+        raw_fg = spec.get("fg")
+        eff_fg = raw_fg if raw_fg is not None else THEME["text"]  # type: ignore[arg-type]
         draw_pill(
             img,
             cursor_x,
@@ -683,14 +739,15 @@ def draw_top_bar(
             pw,
             pill_h,
             txt,
-            fill=spec.get("fill"),  # type: ignore[arg-type]
-            border=spec.get("border"),  # type: ignore[arg-type]
-            fg=spec.get("fg"),  # type: ignore[arg-type]
+            fill=eff_fill,  # type: ignore[arg-type]
+            border=None,
+            fg=eff_fg,  # type: ignore[arg-type]
             dot_rgb=p_dot,  # type: ignore[arg-type]
             scale=p_scale,
-            border_thickness=int(spec.get("border_thickness", 1)),
+            radius=6,
         )
         cursor_x += pw + 6
+        shown += 1
 
 
 def draw_button(
@@ -703,34 +760,41 @@ def draw_button(
     pressed: bool = False,
     scale: Optional[float] = None,
 ) -> None:
-    """绘制产品级圆角触控按钮（支持 5 种层级 variant 与按压态；PC 安全 no-op）。"""
+    """绘制精密硬件圆角触控按钮（6 态严格分工：exit 强锁沉静灰、danger_outline 强锁低噪砖红）。"""
     if img is None or not HAS_MAIX:
         return
     acc = THEME["accent"] if accent is None else accent
     eff_variant = variant if variant in BUTTON_VARIANTS else ("active" if active else "secondary")
 
-    radius = min(11, max(6, rect.h // 5))
+    radius = min(8, max(6, rect.h // 6))
     border_t = 1
-    highlight_bar: Optional[RgbColor] = None
+    top_spec: Optional[RgbColor] = None
 
     if eff_variant == "primary":
-        bg_rgb = _blend_rgb(acc, THEME["white"], 0.14 if pressed else 0.0)
-        border_rgb = _blend_rgb(acc, THEME["white"], 0.38 if pressed else 0.18)
+        bg_rgb = _blend_rgb(acc, THEME["white"], 0.12 if pressed else 0.0)
+        border_rgb = _blend_rgb(acc, THEME["white"], 0.28 if pressed else 0.14)
         fg_rgb = _contrast_text(bg_rgb)
-        border_t = 2 if pressed else 1
-        highlight_bar = _blend_rgb(bg_rgb, THEME["white"], 0.32)
+        border_t = 1
+        top_spec = _blend_rgb(bg_rgb, THEME["white"], 0.16)
     elif eff_variant == "active":
-        bg_rgb = _blend_rgb(THEME["surface_alt"], acc, 0.28 if pressed else 0.18)
-        border_rgb = _blend_rgb(acc, THEME["white"], 0.25) if pressed else acc
-        fg_rgb = _blend_rgb(acc, THEME["white"], 0.45)
-        border_t = 2
-        highlight_bar = acc
+        bg_rgb = _blend_rgb(THEME["surface_alt"], acc, 0.24 if pressed else 0.14)
+        border_rgb = _blend_rgb(THEME["border"], acc, 0.62 if pressed else 0.44)
+        fg_rgb = _blend_rgb(THEME["text"], acc, 0.28)
+        border_t = 1
+        top_spec = _blend_rgb(bg_rgb, THEME["white"], 0.09)
     elif eff_variant == "danger_outline":
-        d_col = THEME["danger"] if accent is None else acc
-        bg_rgb = _blend_rgb(THEME["surface"], d_col, 0.22 if pressed else 0.06)
-        border_rgb = _blend_rgb(d_col, THEME["white"], 0.15) if pressed else d_col
-        fg_rgb = _blend_rgb(d_col, THEME["white"], 0.25)
-        border_t = 2 if pressed else 1
+        # 彻底无视外部 accent，强锁低噪砖红，仅限急停/撤防/高危操作！
+        d_col = _blend_rgb(THEME["danger"], THEME["surface"], 0.12)
+        bg_rgb = _blend_rgb(THEME["surface"], d_col, 0.26 if pressed else 0.11)
+        border_rgb = _blend_rgb(THEME["border_soft"], d_col, 0.72 if pressed else 0.48)
+        fg_rgb = _blend_rgb(d_col, THEME["white"], 0.34)
+        border_t = 1
+    elif eff_variant == "exit":
+        # 全矩阵「退出」键强锁深石墨暗底 + 弱描边 + muted 字，终结七十二变与急停撞车！
+        bg_rgb = THEME["surface_alt"] if pressed else THEME["surface"]
+        border_rgb = THEME["border"] if pressed else THEME["border_soft"]
+        fg_rgb = THEME["text"] if pressed else THEME["muted"]
+        border_t = 1
     elif eff_variant == "ghost":
         bg_rgb = THEME["surface_hi"] if pressed else THEME["surface"]
         border_rgb = THEME["border"] if pressed else THEME["border_soft"]
@@ -738,35 +802,36 @@ def draw_button(
         border_t = 1
     else:  # "secondary"
         bg_rgb = THEME["surface_hi"] if pressed else THEME["surface_alt"]
-        border_rgb = _blend_rgb(THEME["border"], acc, 0.55) if pressed else THEME["border"]
+        border_rgb = _blend_rgb(THEME["border"], acc, 0.42) if pressed else THEME["border"]
         fg_rgb = THEME["text"]
-        border_t = 2 if pressed else 1
+        border_t = 1
+        top_spec = _blend_rgb(bg_rgb, THEME["white"], 0.07)
 
-    # 按压态轻微内缩 1px 呈现物理键程感
+    # 按压态轻微内缩 1px 呈现机械键程感
     inset = 1 if (pressed and rect.w > 12 and rect.h > 12) else 0
     bx, by, bw, bh = rect.x + inset, rect.y + inset, rect.w - 2 * inset, rect.h - 2 * inset
     draw_rounded_rect(img, bx, by, bw, bh, radius, fill=bg_rgb, border=border_rgb, border_thickness=border_t)
 
-    # 顶沿柔和微高光（primary/active 质感细节）
-    if highlight_bar is not None and bw > 24:
-        img.draw_line(bx + radius, by + 2, bx + bw - radius - 1, by + 2, color=make_color(highlight_bar), thickness=1)
+    # 克制顶部 1px 微光棱（淘汰旧式 Glossy 白条）
+    if top_spec is not None and bw > 20:
+        img.draw_line(bx + radius, by + 1, bx + bw - radius - 1, by + 1, color=make_color(top_spec), thickness=1)
 
     # 文本自适应缩放保证绝不撑破按钮
     if scale is None:
-        eff_scale = 0.88 if rect.h >= 52 else 0.80
+        eff_scale = 0.84 if rect.h >= 50 else 0.76
         if len(rect.label) >= 5 and rect.w < 116:
-            eff_scale = 0.72
+            eff_scale = 0.68
         elif len(rect.label) >= 4 and rect.w < 100:
-            eff_scale = 0.74
+            eff_scale = 0.72
     else:
         eff_scale = float(scale)
 
     tw, th = _measure_text(rect.label, eff_scale)
-    if tw > bw - 10 and eff_scale > 0.62:
-        eff_scale = max(0.62, eff_scale * (bw - 10) / max(1, tw))
+    if tw > bw - 10 and eff_scale > 0.60:
+        eff_scale = max(0.60, eff_scale * (bw - 10) / max(1, tw))
         tw, th = _measure_text(rect.label, eff_scale)
     text_x = bx + max(4, (bw - tw) // 2)
-    text_y = by + max(3, (bh - th) // 2)
+    text_y = by + max(3, (bh - th) // 2) + 1
     _draw_text(img, text_x, text_y, rect.label, fg_rgb, scale=eff_scale)
 
 
@@ -777,8 +842,9 @@ def draw_toast(
     now: Optional[float] = None,
     y: int = 54,
     max_w: int = 520,
+    center_x: Optional[int] = None,
 ) -> bool:
-    """在屏幕上方居中绘制浮层 Toast 胶囊（返回是否绘制；PC 安全 no-op）。"""
+    """在屏幕上方或指定水平中心绘制浮层 Toast 胶囊（返回是否绘制；PC 安全 no-op）。"""
     cur = toast.current(now)
     if cur is None:
         return False
@@ -797,7 +863,8 @@ def draw_toast(
     tw, _th = _measure_text(msg, scale)
     pw = min(max(132, tw + 44), max_w, SCREEN_WIDTH - 24)
     ph = 30
-    px = (SCREEN_WIDTH - pw) // 2
+    cx = (SCREEN_WIDTH // 2) if center_x is None else int(center_x)
+    px = max(8, min(SCREEN_WIDTH - pw - 8, cx - pw // 2))
     if tw > pw - 34:
         clipped = wrap_text(msg, max_cols=max(10.0, (pw - 32) / 8.0), max_lines=1)
         line = clipped[0] if clipped else msg
